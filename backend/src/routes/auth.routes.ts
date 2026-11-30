@@ -1,5 +1,6 @@
 
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 
 import {
   registerUser,
@@ -12,8 +13,21 @@ import adminOnly from "../middleware/role.middleware";
 
 const router = Router();
 
+// Login rate limiter
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  limit: 5, // Maximum 5 login attempts
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many login attempts. Please try again after 15 minutes."
+  }
+});
+
+// Public routes
 router.post("/register", registerUser);
-router.post("/login", loginUser);
+router.post("/login", loginLimiter, loginUser);
 
 // Logged-in users
 router.get("/me", authMiddleware, getCurrentUser);

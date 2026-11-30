@@ -9,21 +9,21 @@ import {
   deleteWarehouse
 } from "../controllers/warehouse.controller";
 
+import authMiddleware from "../middleware/auth.middleware";
+import adminOnly from "../middleware/role.middleware";
+
 const router = Router();
 
-// Create a warehouse
-router.post("/", createWarehouse);
+// All warehouse routes require login
+router.use(authMiddleware);
 
-// Get all warehouses
+// Staff and Admin can view warehouses
 router.get("/", getAllWarehouses);
-
-// Get one warehouse
 router.get("/:id", getWarehouseById);
 
-// Update a warehouse
-router.put("/:id", updateWarehouse);
-
-// Delete a warehouse
-router.delete("/:id", deleteWarehouse);
+// Only Admin can manage warehouses
+router.post("/", adminOnly, createWarehouse);
+router.put("/:id", adminOnly, updateWarehouse);
+router.delete("/:id", adminOnly, deleteWarehouse);
 
 export default router;

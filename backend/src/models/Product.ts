@@ -30,7 +30,8 @@ const productSchema = new Schema<IProduct>(
     },
 
     description: {
-      type: String
+      type: String,
+      trim: true
     },
 
     category: {
@@ -42,19 +43,43 @@ const productSchema = new Schema<IProduct>(
     price: {
       type: Number,
       required: true,
-      min: 0
+      min: 0,
+      validate: {
+        validator: Number.isFinite,
+        message: "Price must be a valid number."
+      }
     },
 
     quantity: {
       type: Number,
       default: 0,
-      min: 0
+      min: 0,
+      validate: [
+        {
+          validator: Number.isInteger,
+          message: "Quantity must be a whole number."
+        },
+        {
+          validator: Number.isFinite,
+          message: "Quantity must be a valid number."
+        }
+      ]
     },
 
     minimumStockLevel: {
       type: Number,
       default: 5,
-      min: 0
+      min: 0,
+      validate: [
+        {
+          validator: Number.isInteger,
+          message: "Minimum stock level must be a whole number."
+        },
+        {
+          validator: Number.isFinite,
+          message: "Minimum stock level must be a valid number."
+        }
+      ]
     },
 
     warehouse: {
@@ -67,6 +92,8 @@ const productSchema = new Schema<IProduct>(
   }
 );
 
-const Product = mongoose.model<IProduct>("Product", productSchema);
+const Product =
+  mongoose.models.Product ||
+  mongoose.model<IProduct>("Product", productSchema);
 
 export default Product;

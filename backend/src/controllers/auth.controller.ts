@@ -12,6 +12,7 @@ export const registerUser = async (
   try {
     const { name, email, password } = req.body;
 
+    // Validate required fields
     if (
       typeof name !== "string" ||
       !name.trim() ||
@@ -29,6 +30,7 @@ export const registerUser = async (
     const cleanName = name.trim();
     const cleanEmail = email.toLowerCase().trim();
 
+    // Validate email
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!emailRegex.test(cleanEmail)) {
@@ -38,13 +40,22 @@ export const registerUser = async (
       });
     }
 
-    if (password.length < 6) {
+    // Validate password
+    if (password.length < 8) {
       return res.status(400).json({
         success: false,
-        message: "Password must be at least 6 characters"
+        message: "Password must be at least 8 characters"
       });
     }
 
+    if (password.length > 128) {
+      return res.status(400).json({
+        success: false,
+        message: "Password cannot exceed 128 characters"
+      });
+    }
+
+    // Check existing user
     const existingUser = await User.findOne({
       email: cleanEmail
     });
@@ -56,8 +67,10 @@ export const registerUser = async (
       });
     }
 
+    // Hash password
     const hashedPassword = await bcrypt.hash(password, 12);
 
+    // Create user (role defaults to staff)
     const user = await User.create({
       name: cleanName,
       email: cleanEmail,
@@ -83,6 +96,8 @@ export const registerUser = async (
       });
     }
 
+    console.error("Registration error:", error);
+
     return res.status(500).json({
       success: false,
       message: "Registration failed"
@@ -98,6 +113,7 @@ export const loginUser = async (
   try {
     const { email, password } = req.body;
 
+    // Validate required fields
     if (
       typeof email !== "string" ||
       !email.trim() ||
@@ -112,6 +128,24 @@ export const loginUser = async (
 
     const cleanEmail = email.toLowerCase().trim();
 
+    // Validate email
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailRegex.test(cleanEmail)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid email"
+      });
+    }
+
+    if (password.length > 128) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid email or password"
+      });
+    }
+
+    // Find user
     const user = await User.findOne({
       email: cleanEmail
     });
@@ -123,6 +157,7 @@ export const loginUser = async (
       });
     }
 
+    // Verify password
     const isPasswordCorrect = await bcrypt.compare(
       password,
       user.password
@@ -135,12 +170,14 @@ export const loginUser = async (
       });
     }
 
+    // Check JWT secret
     const jwtSecret = process.env.JWT_SECRET;
 
     if (!jwtSecret) {
       throw new Error("JWT_SECRET is missing");
     }
 
+    // Generate JWT
     const token = jwt.sign(
       {
         userId: user._id.toString(),

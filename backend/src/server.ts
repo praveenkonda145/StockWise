@@ -1,8 +1,9 @@
 
 import connectDB from "./config/db";
 import "dotenv/config";
-import express from "express";
+import express, { Request, Response, NextFunction } from "express";
 import cors from "cors";
+import helmet from "helmet";
 
 import productRoutes from "./routes/product.routes";
 import inventoryRoutes from "./routes/inventory.routes";
@@ -13,8 +14,12 @@ import reportRoutes from "./routes/report.routes";
 
 const app = express();
 
+// Security middleware
+app.use(helmet());
+
+// Middleware
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: "10kb" }));
 
 // API routes
 app.use("/api/products", productRoutes);
@@ -25,21 +30,66 @@ app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/reports", reportRoutes);
 
 // Health check
-app.get("/api/health", (req, res) => {
-  res.status(200).json({
+app.get("/api/health", (_req, res) => {
+  return res.status(200).json({
     success: true,
     message: "StockWise backend is running!"
   });
 });
 
+// Centralized error handling middleware
+app.use(
+  (
+    error: any,
+    _req: Request,
+    res: Response,
+    _next: NextFunction
+  ) => {
+    // Request body too large
+    if (error.type === "entity.too.large" || error.status === 413) {
+      return res.status(413).json({
+        success: false,
+        message: "Request body is too large. Maximum allowed size is 10 KB."
+      });
+    }
+
+    // Invalid JSON
+    if (
+      error instanceof SyntaxError &&
+      (error as any).status === 400 &&
+      "body" in error
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid JSON request body"
+      });
+    }
+
+    // Other unexpected errors
+    console.error("Server error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error"
+    });
+  }
+);
+
+// Server configuration
 const PORT = process.env.PORT || 5000;
 
+// Start server
 const startServer = async () => {
-  await connectDB();
+  try {
+    await connectDB();
 
-  app.listen(PORT, () => {
-    console.log(`StockWise server running on port ${PORT}`);
-  });
+    app.listen(PORT, () => {
+      console.log(`StockWise server running on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error("Failed to start StockWise server:", error);
+    process.exit(1);
+  }
 };
 
 startServer();

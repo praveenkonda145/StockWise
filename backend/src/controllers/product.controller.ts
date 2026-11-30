@@ -48,6 +48,16 @@ export const createProduct = async (req: Request, res: Response) => {
       });
     }
 
+    if (
+      error.name === "ValidationError" ||
+      error.name === "CastError"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: error.message
+      });
+    }
+
     return res.status(500).json({
       success: false,
       message: error.message || "Failed to create product"
@@ -118,14 +128,22 @@ export const updateProduct = async (req: Request, res: Response) => {
       });
     }
 
-    // Only allow fields defined in the Product model.
+    // Prevent direct stock quantity changes.
+    if (req.body.quantity !== undefined) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Stock quantity cannot be updated directly. Use Stock IN or Stock OUT instead."
+      });
+    }
+
+    // Only product details can be updated here.
     const allowedFields = [
       "name",
       "sku",
       "description",
       "category",
       "price",
-      "quantity",
       "minimumStockLevel",
       "warehouse"
     ];
@@ -167,6 +185,16 @@ export const updateProduct = async (req: Request, res: Response) => {
       return res.status(409).json({
         success: false,
         message: "A product with this SKU already exists."
+      });
+    }
+
+    if (
+      error.name === "ValidationError" ||
+      error.name === "CastError"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: error.message
       });
     }
 

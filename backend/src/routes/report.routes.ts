@@ -7,15 +7,16 @@ import {
   getStockMovementReport
 } from "../controllers/report.controller";
 
+import authMiddleware from "../middleware/auth.middleware";
+
 const router = Router();
 
-// Inventory report
+// All report routes require login
+router.use(authMiddleware);
+
+// Staff and Admin can view reports
 router.get("/inventory", getInventoryReport);
-
-// Low-stock report
 router.get("/low-stock", getLowStockReport);
-
-// Stock movement report
 router.get("/stock-movements", getStockMovementReport);
 
 export default router;
