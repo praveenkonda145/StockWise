@@ -1,5 +1,6 @@
 
 import { Request, Response } from "express";
+import mongoose from "mongoose";
 
 import Product from "../models/Product";
 import Warehouse from "../models/Warehouse";
@@ -15,7 +16,9 @@ export const getDashboardStats = async (req: Request, res: Response) => {
       });
     }
 
-    const organizationId = req.user.organizationId;
+const organizationId = new mongoose.Types.ObjectId(
+  req.user.organizationId
+);
 
     const [
       totalProducts,

@@ -4,6 +4,7 @@ import mongoose, { Schema, Types } from "mongoose";
 interface IStockMovement {
   product: Types.ObjectId;
   organization?: Types.ObjectId;
+  performedBy: Types.ObjectId;
   type: "IN" | "OUT";
   quantity: number;
   previousQuantity: number;
@@ -24,6 +25,12 @@ const stockMovementSchema = new Schema<IStockMovement>(
     organization: {
       type: Schema.Types.ObjectId,
       ref: "Organization"
+    },
+
+    performedBy: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: false
     },
 
     type: {

@@ -3,6 +3,7 @@ import { Request, Response } from "express";
 import mongoose from "mongoose";
 import Product from "../models/Product";
 import StockMovement from "../models/StockMovement";
+import User from "../models/User";
 
 // STOCK IN
 export const stockIn = async (req: Request, res: Response) => {
@@ -81,6 +82,7 @@ const handleStockMovement = async (
           {
             product: product._id,
             organization: organizationId,
+            performedBy: req.user!.userId,
             type,
             quantity,
             previousQuantity,
@@ -90,7 +92,7 @@ const handleStockMovement = async (
         ],
         { session }
       );
-
+     
       movement = movements[0];
     });
 
@@ -163,10 +165,26 @@ export const getStockMovements = async (
       });
     }
 
-    const movements = await StockMovement.find({
+    let movementFilter: any = {
       product: id,
       organization: req.user.organizationId
-    }).sort({ createdAt: -1 });
+    };
+
+    // Staff can only see movements performed by Staff members
+    if (req.user.role !== "admin") {
+      const staffUsers = await User.find({
+        organization: req.user.organizationId,
+        role: "staff"
+      }).select("_id");
+
+      movementFilter.performedBy = {
+        $in: staffUsers.map((user) => user._id)
+      };
+    }
+
+    const movements = await StockMovement.find(movementFilter)
+      .populate("performedBy", "name email role")
+      .sort({ createdAt: -1 });
 
     return res.status(200).json({
       success: true,

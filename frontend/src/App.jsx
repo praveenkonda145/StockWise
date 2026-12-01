@@ -849,6 +849,7 @@ if (!user && showSignup) {
 
   const displayName = user.name || user.email || 'StockWise User';
   const displayRole = user.role === 'admin' ? 'Administrator' : 'Staff';
+  const displayWorkspaceName = user.organization?.name || 'Personal Workspace';
   const initials = displayName
     .split(' ')
     .filter(Boolean)
@@ -868,16 +869,15 @@ if (!user && showSignup) {
           </div>
         </div>
 
-        <div className="workspace-label">WORKSPACE</div>
-        <div className="workspace-card">
-          <div className="workspace-avatar">{initials}</div>
-          <div className="workspace-info">
-            <strong>{displayName}</strong>
-            <span>{displayRole}</span>
-          </div>
-          <span className="workspace-chevron">⌄</span>
-        </div>
-
+<div className="workspace-label">WORKSPACE</div>
+<div className="workspace-card">
+  <div className="workspace-avatar">{initials}</div>
+  <div className="workspace-info">
+    <strong>{displayWorkspaceName}</strong>
+    <span>{displayName} · {displayRole}</span>
+  </div>
+  <span className="workspace-chevron">⌄</span>
+</div>
         <div className="nav-label">MENU</div>
         <nav className="sidebar-nav">
           {navItems.map((item) => (
@@ -1158,6 +1158,72 @@ if (!user && showSignup) {
 )}
 
 
+{activePage === 'Transactions' && (
+  <div className="panel" style={{ padding: '24px' }}>
+    <div className="panel-heading">
+      <div>
+        <h2>Stock Movement History</h2>
+        <p>Track all stock additions and reductions.</p>
+      </div>
+    </div>
+
+    {transactions.length === 0 ? (
+      <p style={{ textAlign: 'center', padding: '30px', color: '#64748b' }}>
+        No transactions found.
+      </p>
+    ) : (
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{
+          width: '100%',
+          borderCollapse: 'collapse',
+          color: '#1f2937',
+          backgroundColor: '#ffffff'
+        }}>
+          <thead>
+            <tr>
+              {['Product', 'Movement Type', 'Quantity', 'Date'].map((heading) => (
+                <th
+                  key={heading}
+                  style={{
+                    padding: '14px',
+                    textAlign: 'left',
+                    borderBottom: '1px solid #e5e7eb',
+                    color: '#111827'
+                  }}
+                >
+                  {heading}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {transactions.map((transaction) => (
+              <tr key={transaction.id}>
+                <td style={{ padding: '14px', borderBottom: '1px solid #e5e7eb' }}>
+                  {transaction.product}
+                </td>
+                <td style={{ padding: '14px', borderBottom: '1px solid #e5e7eb' }}>
+                  <span style={{
+                    color: transaction.type === 'Stock in' ? '#15803d' : '#dc2626',
+                    fontWeight: 600
+                  }}>
+                    {transaction.type}
+                  </span>
+                </td>
+                <td style={{ padding: '14px', borderBottom: '1px solid #e5e7eb' }}>
+                  {transaction.quantity}
+                </td>
+                <td style={{ padding: '14px', borderBottom: '1px solid #e5e7eb' }}>
+                  {transaction.date}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </div>
+)}
 
           {activePage === 'Invitations' &&
             user?.role === 'admin' &&
@@ -1980,6 +2046,25 @@ function ProductTable({
   onViewAll,
   compact,
 }) {
+    function handleStockChange(productId, direction) {
+    const quantityInput = window.prompt(
+      direction > 0
+        ? 'Enter quantity to add:'
+        : 'Enter quantity to remove:',
+      '1'
+    );
+
+    if (quantityInput === null) return;
+
+    const quantity = Number(quantityInput);
+
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      alert('Please enter a valid positive whole number.');
+      return;
+    }
+
+    changeStock(productId, direction * quantity);
+  }
   return (
     <section className="panel inventory-panel">
       <div className="inventory-heading">
@@ -2083,13 +2168,13 @@ function ProductTable({
                 <td>
                   <div className="stock-controls">
                     <button
-                      onClick={() => changeStock(product.id, -1)}
+                      onClick={() => handleStockChange(product.id, -1)}
                       aria-label="Remove one unit"
                     >
                       −
                     </button>
                     <button
-                      onClick={() => changeStock(product.id, 1)}
+                      onClick={() => handleStockChange(product.id, 1)}
                       aria-label="Add one unit"
                     >
                       ＋
