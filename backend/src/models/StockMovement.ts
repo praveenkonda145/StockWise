@@ -3,6 +3,7 @@ import mongoose, { Schema, Types } from "mongoose";
 
 interface IStockMovement {
   product: Types.ObjectId;
+  organization?: Types.ObjectId;
   type: "IN" | "OUT";
   quantity: number;
   previousQuantity: number;
@@ -18,6 +19,11 @@ const stockMovementSchema = new Schema<IStockMovement>(
       type: Schema.Types.ObjectId,
       ref: "Product",
       required: true
+    },
+
+    organization: {
+      type: Schema.Types.ObjectId,
+      ref: "Organization"
     },
 
     type: {
@@ -54,9 +60,11 @@ const stockMovementSchema = new Schema<IStockMovement>(
   }
 );
 
-const StockMovement = mongoose.model<IStockMovement>(
-  "StockMovement",
-  stockMovementSchema
-);
+const StockMovement =
+  mongoose.models.StockMovement ||
+  mongoose.model<IStockMovement>(
+    "StockMovement",
+    stockMovementSchema
+  );
 
 export default StockMovement;

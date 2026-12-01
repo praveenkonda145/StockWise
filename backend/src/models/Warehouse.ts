@@ -6,6 +6,8 @@ export interface IWarehouse extends Document {
   name: string;
   location: string;
   capacity: number;
+  createdBy?: mongoose.Types.ObjectId;
+  organization?: mongoose.Types.ObjectId;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -29,6 +31,16 @@ const warehouseSchema = new Schema<IWarehouse>(
       type: Number,
       required: true,
       min: 0,
+    },
+
+    createdBy: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+    },
+
+    organization: {
+      type: Schema.Types.ObjectId,
+      ref: "Organization",
     },
   },
   {

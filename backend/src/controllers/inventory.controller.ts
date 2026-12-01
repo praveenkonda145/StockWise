@@ -23,6 +23,15 @@ const handleStockMovement = async (
   const { id } = req.params;
   const { quantity, note } = req.body;
 
+  if (!req.user?.organizationId) {
+    return res.status(403).json({
+      success: false,
+      message: "You must belong to a workspace."
+    });
+  }
+
+  const organizationId = req.user.organizationId;
+
   if (!mongoose.isValidObjectId(id)) {
     return res.status(400).json({
       success: false,
@@ -43,7 +52,11 @@ const handleStockMovement = async (
     let movement: any;
 
     await session.withTransaction(async () => {
-      const product = await Product.findById(id).session(session);
+      // Find product only inside the current workspace
+      const product = await Product.findOne({
+        _id: id,
+        organization: organizationId
+      }).session(session);
 
       if (!product) {
         throw new Error("PRODUCT_NOT_FOUND");
@@ -67,6 +80,7 @@ const handleStockMovement = async (
         [
           {
             product: product._id,
+            organization: organizationId,
             type,
             quantity,
             previousQuantity,
@@ -82,9 +96,10 @@ const handleStockMovement = async (
 
     return res.status(200).json({
       success: true,
-      message: type === "IN"
-        ? "Stock added successfully"
-        : "Stock removed successfully",
+      message:
+        type === "IN"
+          ? "Stock added successfully"
+          : "Stock removed successfully",
       data: movement
     });
   } catch (error: any) {
@@ -102,9 +117,11 @@ const handleStockMovement = async (
       });
     }
 
+    console.error("Stock movement error:", error);
+
     return res.status(500).json({
       success: false,
-      message: error.message || "Stock movement failed"
+      message: "Stock movement failed"
     });
   } finally {
     await session.endSession();
@@ -117,6 +134,13 @@ export const getStockMovements = async (
   res: Response
 ) => {
   try {
+    if (!req.user?.organizationId) {
+      return res.status(403).json({
+        success: false,
+        message: "You must belong to a workspace."
+      });
+    }
+
     const { id } = req.params;
 
     if (!mongoose.isValidObjectId(id)) {
@@ -126,7 +150,11 @@ export const getStockMovements = async (
       });
     }
 
-    const product = await Product.findById(id);
+    // Verify that the product belongs to the current workspace
+    const product = await Product.findOne({
+      _id: id,
+      organization: req.user.organizationId
+    });
 
     if (!product) {
       return res.status(404).json({
@@ -136,7 +164,8 @@ export const getStockMovements = async (
     }
 
     const movements = await StockMovement.find({
-      product: id
+      product: id,
+      organization: req.user.organizationId
     }).sort({ createdAt: -1 });
 
     return res.status(200).json({
@@ -145,9 +174,11 @@ export const getStockMovements = async (
       data: movements
     });
   } catch (error: any) {
+    console.error("Get stock movements error:", error);
+
     return res.status(500).json({
       success: false,
-      message: error.message || "Failed to fetch stock movements"
+      message: "Failed to fetch stock movements"
     });
   }
 };

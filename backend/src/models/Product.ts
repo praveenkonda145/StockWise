@@ -10,6 +10,7 @@ interface IProduct {
   quantity: number;
   minimumStockLevel: number;
   warehouse?: Types.ObjectId;
+  organization?: Types.ObjectId;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -25,7 +26,6 @@ const productSchema = new Schema<IProduct>(
     sku: {
       type: String,
       required: true,
-      unique: true,
       trim: true
     },
 
@@ -85,11 +85,22 @@ const productSchema = new Schema<IProduct>(
     warehouse: {
       type: Schema.Types.ObjectId,
       ref: "Warehouse"
+    },
+
+    organization: {
+      type: Schema.Types.ObjectId,
+      ref: "Organization"
     }
   },
   {
     timestamps: true
   }
+);
+
+// SKU must be unique within each workspace.
+productSchema.index(
+  { organization: 1, sku: 1 },
+  { unique: true }
 );
 
 const Product =

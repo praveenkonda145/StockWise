@@ -972,8 +972,10 @@ if (!user && showSignup) {
           )}
 
 {activePage === 'Warehouses' && (
-  <WarehouseTable
-    warehouses={warehouses}
+<WarehouseTable
+  warehouses={warehouses}
+  currentUserId={user.id}
+  canManageWarehouses={user.role === 'admin'}
     onAdd={() => {
       setEditingWarehouse(null);
       setShowWarehouseModal(true);
@@ -1859,6 +1861,8 @@ function ProductTable({
 
 function WarehouseTable({
   warehouses,
+  currentUserId,
+  canManageWarehouses,
   onAdd,
   onEdit,
   onDelete,
@@ -1909,43 +1913,46 @@ function WarehouseTable({
                 </td>
 
                 <td>
-                  <div style={{
-                    display: 'flex',
-                    gap: '7px',
-                    alignItems: 'center'
-                  }}>
-                    <button
-                      type="button"
-                      onClick={() => onEdit(warehouse)}
-                      style={{
-                        border: '1px solid #d8e2dc',
-                        background: '#f1f7f3',
-                        color: '#276749',
-                        borderRadius: '7px',
-                        padding: '7px 10px',
-                        cursor: 'pointer',
-                        fontWeight: 600,
-                      }}
-                    >
-                      ✎ Edit
-                    </button>
+{(canManageWarehouses ||
+  String(warehouse.createdBy) === String(currentUserId)) && (
+  <div style={{
+    display: 'flex',
+    gap: '7px',
+    alignItems: 'center'
+  }}>
+    <button
+      type="button"
+      onClick={() => onEdit(warehouse)}
+      style={{
+        border: '1px solid #d8e2dc',
+        background: '#f1f7f3',
+        color: '#276749',
+        borderRadius: '7px',
+        padding: '7px 10px',
+        cursor: 'pointer',
+        fontWeight: 600,
+      }}
+    >
+      ✎ Edit
+    </button>
 
-                    <button
-                      type="button"
-                      onClick={() => onDelete(warehouse)}
-                      style={{
-                        border: '1px solid #f1d5d5',
-                        background: '#fff4f4',
-                        color: '#c0392b',
-                        borderRadius: '7px',
-                        padding: '7px 10px',
-                        cursor: 'pointer',
-                        fontWeight: 600,
-                      }}
-                    >
-                      × Delete
-                    </button>
-                  </div>
+    <button
+      type="button"
+      onClick={() => onDelete(warehouse)}
+      style={{
+        border: '1px solid #f1d5d5',
+        background: '#fff4f4',
+        color: '#c0392b',
+        borderRadius: '7px',
+        padding: '7px 10px',
+        cursor: 'pointer',
+        fontWeight: 600,
+      }}
+    >
+      × Delete
+    </button>
+  </div>
+)}
                 </td>
               </tr>
             ))}

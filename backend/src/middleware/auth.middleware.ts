@@ -1,75 +1,109 @@
 
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
+import User from "../models/User";
 
-// Add logged-in user details to Express Request
+// Add authenticated user details to Express Request
 declare global {
   namespace Express {
     interface Request {
       user?: {
         userId: string;
         role: "admin" | "staff";
+        organizationId?: string;
       };
     }
   }
 }
 
 // JWT authentication middleware
-const authMiddleware = (
+const authMiddleware = async (
   req: Request,
   res: Response,
   next: NextFunction
-) => {
+): Promise<void> => {
+  const authHeader = req.headers.authorization;
+
+  // Check whether token exists
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    res.status(401).json({
+      success: false,
+      message: "Access denied. Please login first."
+    });
+    return;
+  }
+
+  const token = authHeader.split(" ")[1];
+  const jwtSecret = process.env.JWT_SECRET;
+
+  if (!jwtSecret) {
+    res.status(500).json({
+      success: false,
+      message: "Server authentication configuration error"
+    });
+    return;
+  }
+
+  // Verify JWT and extract user ID
+  let decoded: jwt.JwtPayload;
+
   try {
-    const authHeader = req.headers.authorization;
-
-    // Check whether token exists
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return res.status(401).json({
-        success: false,
-        message: "Access denied. Please login first."
-      });
-    }
-
-    // Extract token
-    const token = authHeader.split(" ")[1];
-
-    const jwtSecret = process.env.JWT_SECRET;
-
-    if (!jwtSecret) {
-      return res.status(500).json({
-        success: false,
-        message: "Server authentication configuration error"
-      });
-    }
-
-    // Verify token
-    const decoded = jwt.verify(token, jwtSecret);
+    const verified = jwt.verify(token, jwtSecret);
 
     if (
-      typeof decoded === "string" ||
-      typeof decoded.userId !== "string" ||
-      (decoded.role !== "admin" && decoded.role !== "staff")
+      typeof verified === "string" ||
+      typeof verified.userId !== "string"
     ) {
-      return res.status(401).json({
+      res.status(401).json({
         success: false,
         message: "Invalid authentication token"
       });
+      return;
     }
 
-    // Attach user details to request
-    req.user = {
-      userId: decoded.userId,
-      role: decoded.role
-    };
-
-    next();
-
-  } catch (error) {
-    return res.status(401).json({
+    decoded = verified;
+  } catch {
+    res.status(401).json({
       success: false,
       message: "Invalid or expired token"
     });
+    return;
+  }
+
+  try {
+    // Always load the latest user information from MongoDB
+    const user = await User.findById(decoded.userId).select(
+      "_id role organization"
+    );
+
+    if (!user) {
+      res.status(401).json({
+        success: false,
+        message: "User account not found. Please login again."
+      });
+      return;
+    }
+
+    if (user.role !== "admin" && user.role !== "staff") {
+      res.status(403).json({
+        success: false,
+        message: "Invalid user role"
+      });
+      return;
+    }
+
+    // Attach current database information to the request
+    req.user = {
+      userId: user._id.toString(),
+      role: user.role,
+      organizationId: user.organization
+        ? user.organization.toString()
+        : undefined
+    };
+
+    next();
+  } catch (error) {
+    next(error);
   }
 };
 

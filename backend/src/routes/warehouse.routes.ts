@@ -10,7 +10,6 @@ import {
 } from "../controllers/warehouse.controller";
 
 import authMiddleware from "../middleware/auth.middleware";
-import adminOnly from "../middleware/role.middleware";
 
 const router = Router();
 
@@ -21,9 +20,11 @@ router.use(authMiddleware);
 router.get("/", getAllWarehouses);
 router.get("/:id", getWarehouseById);
 
-// Only Admin can manage warehouses
-router.post("/", adminOnly, createWarehouse);
-router.put("/:id", adminOnly, updateWarehouse);
-router.delete("/:id", adminOnly, deleteWarehouse);
+// Staff and Admin can create warehouses
+router.post("/", createWarehouse);
+
+// Admin and warehouse creators can edit or delete warehouses
+router.put("/:id", updateWarehouse);
+router.delete("/:id", deleteWarehouse);
 
 export default router;

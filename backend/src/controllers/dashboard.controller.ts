@@ -8,6 +8,15 @@ import StockMovement from "../models/StockMovement";
 // GET dashboard statistics
 export const getDashboardStats = async (req: Request, res: Response) => {
   try {
+    if (!req.user?.organizationId) {
+      return res.status(403).json({
+        success: false,
+        message: "You must belong to a workspace."
+      });
+    }
+
+    const organizationId = req.user.organizationId;
+
     const [
       totalProducts,
       totalWarehouses,
@@ -16,11 +25,23 @@ export const getDashboardStats = async (req: Request, res: Response) => {
       outOfStockProducts,
       recentMovements
     ] = await Promise.all([
-      Product.countDocuments(),
+      // Total products in this workspace
+      Product.countDocuments({
+        organization: organizationId
+      }),
 
-      Warehouse.countDocuments(),
+      // Total warehouses in this workspace
+      Warehouse.countDocuments({
+        organization: organizationId
+      }),
 
+      // Total stock quantity in this workspace
       Product.aggregate([
+        {
+          $match: {
+            organization: organizationId
+          }
+        },
         {
           $group: {
             _id: null,
@@ -29,18 +50,25 @@ export const getDashboardStats = async (req: Request, res: Response) => {
         }
       ]),
 
+      // Low-stock products in this workspace
       Product.countDocuments({
+        organization: organizationId,
         quantity: { $gt: 0 },
         $expr: {
           $lte: ["$quantity", "$minimumStockLevel"]
         }
       }),
 
+      // Out-of-stock products in this workspace
       Product.countDocuments({
+        organization: organizationId,
         quantity: { $lte: 0 }
       }),
 
-      StockMovement.find()
+      // Recent stock movements in this workspace
+      StockMovement.find({
+        organization: organizationId
+      })
         .populate("product", "name sku")
         .sort({ createdAt: -1 })
         .limit(5)

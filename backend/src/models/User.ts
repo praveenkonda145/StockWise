@@ -6,6 +6,7 @@ interface IUser {
   email: string;
   password: string;
   role: "admin" | "staff";
+  organization?: mongoose.Types.ObjectId;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -36,6 +37,12 @@ const userSchema = new Schema<IUser>(
       type: String,
       enum: ["admin", "staff"],
       default: "staff"
+    },
+
+    organization: {
+      type: Schema.Types.ObjectId,
+      ref: "Organization",
+      default: undefined
     }
   },
   {
@@ -43,6 +50,8 @@ const userSchema = new Schema<IUser>(
   }
 );
 
-const User = mongoose.models.User || mongoose.model<IUser>("User", userSchema);
+const User =
+  mongoose.models.User ||
+  mongoose.model<IUser>("User", userSchema);
 
 export default User;

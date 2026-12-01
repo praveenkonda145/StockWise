@@ -2,15 +2,30 @@
 import { Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import { createHash } from "crypto";
+
 import User from "../models/User";
+import Organization from "../models/Organization";
+import Invitation from "../models/Invitation";
 
 // REGISTER USER
 export const registerUser = async (
   req: Request,
   res: Response
 ) => {
+  let createdUserId: string | undefined;
+  let createdOrganizationId: string | undefined;
+  let reservedInvitationId: string | undefined;
+
   try {
-    const { name, email, password } = req.body;
+    const {
+      name,
+      email,
+      password,
+      workspaceType,
+      workspaceName,
+      invitationCode
+    } = req.body;
 
     // Validate required fields
     if (
@@ -24,6 +39,18 @@ export const registerUser = async (
       return res.status(400).json({
         success: false,
         message: "Name, email and password are required"
+      });
+    }
+
+    // Validate registration mode
+    if (
+      workspaceType !== "personal" &&
+      workspaceType !== "company" &&
+      workspaceType !== "join"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select a valid registration option"
       });
     }
 
@@ -55,6 +82,44 @@ export const registerUser = async (
       });
     }
 
+    // Validate workspace name for company registration
+    if (
+      workspaceType === "company" &&
+      (
+        typeof workspaceName !== "string" ||
+        !workspaceName.trim()
+      )
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Company workspace name is required"
+      });
+    }
+
+    if (
+      workspaceType === "company" &&
+      workspaceName.trim().length > 100
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Workspace name cannot exceed 100 characters"
+      });
+    }
+
+    // Validate invitation code for joining a company
+    if (
+      workspaceType === "join" &&
+      (
+        typeof invitationCode !== "string" ||
+        !invitationCode.trim()
+      )
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invitation code is required"
+      });
+    }
+
     // Check existing user
     const existingUser = await User.findOne({
       email: cleanEmail
@@ -70,25 +135,147 @@ export const registerUser = async (
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 12);
 
-    // Create user (role defaults to staff)
-    const user = await User.create({
+    let user;
+    let organization;
+
+    // OPTION 1: JOIN EXISTING COMPANY
+    if (workspaceType === "join") {
+      const cleanCode = invitationCode.trim().toUpperCase();
+
+      const codeHash = createHash("sha256")
+        .update(cleanCode)
+        .digest("hex");
+
+      // Atomically reserve one use of the invitation
+      const invitation = await Invitation.findOneAndUpdate(
+        {
+          codeHash,
+          revoked: false,
+          expiresAt: { $gt: new Date() },
+          $expr: {
+            $lt: ["$usedCount", "$maxUses"]
+          }
+        },
+        {
+          $inc: { usedCount: 1 }
+        },
+        {
+          new: true
+        }
+      );
+
+      if (!invitation) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid, expired, revoked or fully used invitation code"
+        });
+      }
+
+      reservedInvitationId = invitation._id.toString();
+
+      user = await User.create({
+        name: cleanName,
+        email: cleanEmail,
+        password: hashedPassword,
+        role: "staff",
+        organization: invitation.organization
+      });
+
+      createdUserId = user._id.toString();
+
+      // User creation succeeded; keep the invitation use
+      reservedInvitationId = undefined;
+
+      organization = await Organization.findById(
+        invitation.organization
+      ).select("name type");
+
+      return res.status(201).json({
+        success: true,
+        message: "You have successfully joined the company",
+        data: {
+          id: user._id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          organization
+        }
+      });
+    }
+
+    // OPTION 2: CREATE PERSONAL OR COMPANY WORKSPACE
+
+    // New workspace owners always become Admins
+    user = await User.create({
       name: cleanName,
       email: cleanEmail,
-      password: hashedPassword
+      password: hashedPassword,
+      role: "admin"
     });
+
+    createdUserId = user._id.toString();
+
+    const cleanWorkspaceName =
+      workspaceType === "personal"
+        ? `${cleanName}'s Workspace`
+        : workspaceName.trim();
+
+    organization = await Organization.create({
+      name: cleanWorkspaceName,
+      type: workspaceType,
+      owner: user._id
+    });
+
+    createdOrganizationId = organization._id.toString();
+
+    // Link the new Admin to the workspace
+    user.organization = organization._id;
+    await user.save();
 
     return res.status(201).json({
       success: true,
-      message: "User registered successfully",
+      message: "Workspace created successfully",
       data: {
         id: user._id,
         name: user.name,
         email: user.email,
-        role: user.role
+        role: user.role,
+        organization: {
+          id: organization._id,
+          name: organization.name,
+          type: organization.type
+        }
       }
     });
 
   } catch (error: any) {
+    // Roll back a reserved invitation if registration failed
+    if (reservedInvitationId) {
+      try {
+        await Invitation.updateOne(
+          { _id: reservedInvitationId, usedCount: { $gt: 0 } },
+          { $inc: { usedCount: -1 } }
+        );
+      } catch (rollbackError) {
+        console.error("Invitation rollback error:", rollbackError);
+      }
+    }
+
+    // Clean up partially created workspace/user
+    try {
+      if (createdOrganizationId) {
+        await Organization.findByIdAndDelete(
+          createdOrganizationId
+        );
+      }
+
+      if (createdUserId) {
+        await User.findByIdAndDelete(createdUserId);
+      }
+    } catch (cleanupError) {
+      console.error("Registration cleanup error:", cleanupError);
+    }
+
     if (error.code === 11000) {
       return res.status(409).json({
         success: false,
@@ -139,7 +326,7 @@ export const loginUser = async (
     }
 
     if (password.length > 128) {
-      return res.status(400).json({
+      return res.status(401).json({
         success: false,
         message: "Invalid email or password"
       });
@@ -177,11 +364,17 @@ export const loginUser = async (
       throw new Error("JWT_SECRET is missing");
     }
 
+    // Get current workspace information
+    const organization = user.organization
+      ? await Organization.findById(user.organization).select(
+          "name type"
+        )
+      : null;
+
     // Generate JWT
     const token = jwt.sign(
       {
-        userId: user._id.toString(),
-        role: user.role
+        userId: user._id.toString()
       },
       jwtSecret,
       {
@@ -198,7 +391,8 @@ export const loginUser = async (
           id: user._id,
           name: user.name,
           email: user.email,
-          role: user.role
+          role: user.role,
+          organization
         }
       }
     });

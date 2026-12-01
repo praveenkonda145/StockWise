@@ -2,10 +2,25 @@
 import { Request, Response } from "express";
 import mongoose from "mongoose";
 import Product from "../models/Product";
+import Warehouse from "../models/Warehouse";
+
+// Check whether the user belongs to a workspace
+const getOrganizationId = (req: Request): string | null => {
+  return req.user?.organizationId || null;
+};
 
 // CREATE PRODUCT
 export const createProduct = async (req: Request, res: Response) => {
   try {
+    const organizationId = getOrganizationId(req);
+
+    if (!organizationId) {
+      return res.status(403).json({
+        success: false,
+        message: "You must belong to a workspace to manage products."
+      });
+    }
+
     const {
       name,
       sku,
@@ -24,6 +39,28 @@ export const createProduct = async (req: Request, res: Response) => {
       });
     }
 
+    // Ensure assigned warehouse belongs to this workspace
+    if (warehouse) {
+      if (!mongoose.isValidObjectId(warehouse)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid warehouse ID."
+        });
+      }
+
+      const existingWarehouse = await Warehouse.findOne({
+        _id: warehouse,
+        organization: organizationId
+      });
+
+      if (!existingWarehouse) {
+        return res.status(400).json({
+          success: false,
+          message: "Warehouse not found in your workspace."
+        });
+      }
+    }
+
     const product = await Product.create({
       name,
       sku,
@@ -32,7 +69,8 @@ export const createProduct = async (req: Request, res: Response) => {
       price,
       quantity,
       minimumStockLevel,
-      warehouse
+      warehouse,
+      organization: organizationId
     });
 
     return res.status(201).json({
@@ -44,7 +82,7 @@ export const createProduct = async (req: Request, res: Response) => {
     if (error.code === 11000) {
       return res.status(409).json({
         success: false,
-        message: "A product with this SKU already exists."
+        message: "A product with this SKU already exists in your workspace."
       });
     }
 
@@ -66,9 +104,20 @@ export const createProduct = async (req: Request, res: Response) => {
 };
 
 // GET ALL PRODUCTS
-export const getProducts = async (_req: Request, res: Response) => {
+export const getProducts = async (req: Request, res: Response) => {
   try {
-    const products = await Product.find().sort({ createdAt: -1 });
+    const organizationId = getOrganizationId(req);
+
+    if (!organizationId) {
+      return res.status(403).json({
+        success: false,
+        message: "You must belong to a workspace."
+      });
+    }
+
+    const products = await Product.find({
+      organization: organizationId
+    }).sort({ createdAt: -1 });
 
     return res.status(200).json({
       success: true,
@@ -86,6 +135,15 @@ export const getProducts = async (_req: Request, res: Response) => {
 // GET PRODUCT BY ID
 export const getProductById = async (req: Request, res: Response) => {
   try {
+    const organizationId = getOrganizationId(req);
+
+    if (!organizationId) {
+      return res.status(403).json({
+        success: false,
+        message: "You must belong to a workspace."
+      });
+    }
+
     const { id } = req.params;
 
     if (!mongoose.isValidObjectId(id)) {
@@ -95,7 +153,10 @@ export const getProductById = async (req: Request, res: Response) => {
       });
     }
 
-    const product = await Product.findById(id);
+    const product = await Product.findOne({
+      _id: id,
+      organization: organizationId
+    });
 
     if (!product) {
       return res.status(404).json({
@@ -119,6 +180,15 @@ export const getProductById = async (req: Request, res: Response) => {
 // UPDATE PRODUCT
 export const updateProduct = async (req: Request, res: Response) => {
   try {
+    const organizationId = getOrganizationId(req);
+
+    if (!organizationId) {
+      return res.status(403).json({
+        success: false,
+        message: "You must belong to a workspace."
+      });
+    }
+
     const { id } = req.params;
 
     if (!mongoose.isValidObjectId(id)) {
@@ -128,7 +198,7 @@ export const updateProduct = async (req: Request, res: Response) => {
       });
     }
 
-    // Prevent direct stock quantity changes.
+    // Prevent direct stock quantity changes
     if (req.body.quantity !== undefined) {
       return res.status(400).json({
         success: false,
@@ -137,7 +207,7 @@ export const updateProduct = async (req: Request, res: Response) => {
       });
     }
 
-    // Only product details can be updated here.
+    // Only product details can be updated here
     const allowedFields = [
       "name",
       "sku",
@@ -163,10 +233,39 @@ export const updateProduct = async (req: Request, res: Response) => {
       });
     }
 
-    const product = await Product.findByIdAndUpdate(id, updates, {
-      new: true,
-      runValidators: true
-    });
+    // Validate new warehouse assignment
+    if (updates.warehouse) {
+      if (!mongoose.isValidObjectId(updates.warehouse)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid warehouse ID."
+        });
+      }
+
+      const existingWarehouse = await Warehouse.findOne({
+        _id: updates.warehouse,
+        organization: organizationId
+      });
+
+      if (!existingWarehouse) {
+        return res.status(400).json({
+          success: false,
+          message: "Warehouse not found in your workspace."
+        });
+      }
+    }
+
+    const product = await Product.findOneAndUpdate(
+      {
+        _id: id,
+        organization: organizationId
+      },
+      updates,
+      {
+        new: true,
+        runValidators: true
+      }
+    );
 
     if (!product) {
       return res.status(404).json({
@@ -184,7 +283,7 @@ export const updateProduct = async (req: Request, res: Response) => {
     if (error.code === 11000) {
       return res.status(409).json({
         success: false,
-        message: "A product with this SKU already exists."
+        message: "A product with this SKU already exists in your workspace."
       });
     }
 
@@ -208,6 +307,15 @@ export const updateProduct = async (req: Request, res: Response) => {
 // DELETE PRODUCT
 export const deleteProduct = async (req: Request, res: Response) => {
   try {
+    const organizationId = getOrganizationId(req);
+
+    if (!organizationId) {
+      return res.status(403).json({
+        success: false,
+        message: "You must belong to a workspace."
+      });
+    }
+
     const { id } = req.params;
 
     if (!mongoose.isValidObjectId(id)) {
@@ -217,7 +325,10 @@ export const deleteProduct = async (req: Request, res: Response) => {
       });
     }
 
-    const product = await Product.findByIdAndDelete(id);
+    const product = await Product.findOneAndDelete({
+      _id: id,
+      organization: organizationId
+    });
 
     if (!product) {
       return res.status(404).json({

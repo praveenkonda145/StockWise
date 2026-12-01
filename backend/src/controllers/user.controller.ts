@@ -1,6 +1,7 @@
 
 import { Request, Response } from "express";
 import User from "../models/User";
+import Organization from "../models/Organization";
 
 export const getCurrentUser = async (
   req: Request,
@@ -25,6 +26,13 @@ export const getCurrentUser = async (
       });
     }
 
+    // Fetch the user's current workspace
+    const organization = user.organization
+      ? await Organization.findById(user.organization).select(
+          "name type"
+        )
+      : null;
+
     return res.status(200).json({
       success: true,
       message: "User details fetched successfully",
@@ -32,10 +40,13 @@ export const getCurrentUser = async (
         id: user._id,
         name: user.name,
         email: user.email,
-        role: user.role
+        role: user.role,
+        organization
       }
     });
   } catch (error) {
+    console.error("Get current user error:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to fetch user details"

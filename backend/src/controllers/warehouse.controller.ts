@@ -6,6 +6,22 @@ import Warehouse from "../models/Warehouse";
 // CREATE warehouse
 export const createWarehouse = async (req: Request, res: Response) => {
   try {
+    if (!req.user) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required"
+      });
+    }
+
+    const organizationId = req.user.organizationId;
+
+    if (!organizationId) {
+      return res.status(403).json({
+        success: false,
+        message: "You must belong to a workspace to create warehouses."
+      });
+    }
+
     const { name, location, capacity } = req.body;
 
     if (
@@ -36,7 +52,9 @@ export const createWarehouse = async (req: Request, res: Response) => {
     const warehouse = await Warehouse.create({
       name: name.trim(),
       location: location.trim(),
-      capacity
+      capacity,
+      createdBy: req.user.userId,
+      organization: organizationId
     });
 
     return res.status(201).json({
@@ -54,10 +72,19 @@ export const createWarehouse = async (req: Request, res: Response) => {
   }
 };
 
-// GET all warehouses
+// GET all warehouses in user's workspace
 export const getAllWarehouses = async (req: Request, res: Response) => {
   try {
-    const warehouses = await Warehouse.find().sort({ createdAt: -1 });
+    if (!req.user?.organizationId) {
+      return res.status(403).json({
+        success: false,
+        message: "You must belong to a workspace."
+      });
+    }
+
+    const warehouses = await Warehouse.find({
+      organization: req.user.organizationId
+    }).sort({ createdAt: -1 });
 
     return res.status(200).json({
       success: true,
@@ -74,9 +101,16 @@ export const getAllWarehouses = async (req: Request, res: Response) => {
   }
 };
 
-// GET warehouse by ID
+// GET warehouse by ID within user's workspace
 export const getWarehouseById = async (req: Request, res: Response) => {
   try {
+    if (!req.user?.organizationId) {
+      return res.status(403).json({
+        success: false,
+        message: "You must belong to a workspace."
+      });
+    }
+
     const id = req.params.id;
 
     if (typeof id !== "string" || !mongoose.Types.ObjectId.isValid(id)) {
@@ -86,7 +120,10 @@ export const getWarehouseById = async (req: Request, res: Response) => {
       });
     }
 
-    const warehouse = await Warehouse.findById(id);
+    const warehouse = await Warehouse.findOne({
+      _id: id,
+      organization: req.user.organizationId
+    });
 
     if (!warehouse) {
       return res.status(404).json({
@@ -112,6 +149,13 @@ export const getWarehouseById = async (req: Request, res: Response) => {
 // UPDATE warehouse
 export const updateWarehouse = async (req: Request, res: Response) => {
   try {
+    if (!req.user?.organizationId) {
+      return res.status(403).json({
+        success: false,
+        message: "You must belong to a workspace."
+      });
+    }
+
     const id = req.params.id;
 
     if (typeof id !== "string" || !mongoose.Types.ObjectId.isValid(id)) {
@@ -173,21 +217,33 @@ export const updateWarehouse = async (req: Request, res: Response) => {
       });
     }
 
-    const warehouse = await Warehouse.findByIdAndUpdate(
-      id,
-      updates,
-      {
-        new: true,
-        runValidators: true
-      }
-    );
+    // Find warehouse only inside the current workspace
+    const existingWarehouse = await Warehouse.findOne({
+      _id: id,
+      organization: req.user.organizationId
+    });
 
-    if (!warehouse) {
+    if (!existingWarehouse) {
       return res.status(404).json({
         success: false,
         message: "Warehouse not found"
       });
     }
+
+    // Only Admin or the warehouse creator can update it
+    if (
+      req.user.role !== "admin" &&
+      existingWarehouse.createdBy?.toString() !== req.user.userId
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only edit warehouses created by you"
+      });
+    }
+
+    existingWarehouse.set(updates);
+
+    const warehouse = await existingWarehouse.save();
 
     return res.status(200).json({
       success: true,
@@ -207,6 +263,13 @@ export const updateWarehouse = async (req: Request, res: Response) => {
 // DELETE warehouse
 export const deleteWarehouse = async (req: Request, res: Response) => {
   try {
+    if (!req.user?.organizationId) {
+      return res.status(403).json({
+        success: false,
+        message: "You must belong to a workspace."
+      });
+    }
+
     const id = req.params.id;
 
     if (typeof id !== "string" || !mongoose.Types.ObjectId.isValid(id)) {
@@ -216,7 +279,11 @@ export const deleteWarehouse = async (req: Request, res: Response) => {
       });
     }
 
-    const warehouse = await Warehouse.findByIdAndDelete(id);
+    // Find warehouse only inside the current workspace
+    const warehouse = await Warehouse.findOne({
+      _id: id,
+      organization: req.user.organizationId
+    });
 
     if (!warehouse) {
       return res.status(404).json({
@@ -224,6 +291,19 @@ export const deleteWarehouse = async (req: Request, res: Response) => {
         message: "Warehouse not found"
       });
     }
+
+    // Only Admin or the warehouse creator can delete it
+    if (
+      req.user.role !== "admin" &&
+      warehouse.createdBy?.toString() !== req.user.userId
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only delete warehouses created by you"
+      });
+    }
+
+    await warehouse.deleteOne();
 
     return res.status(200).json({
       success: true,

@@ -9,7 +9,16 @@ export const getInventoryReport = async (
   res: Response
 ) => {
   try {
-    const products = await Product.find()
+    if (!req.user?.organizationId) {
+      return res.status(403).json({
+        success: false,
+        message: "You must belong to a workspace."
+      });
+    }
+
+    const products = await Product.find({
+      organization: req.user.organizationId
+    })
       .populate("warehouse", "name location")
       .sort({ name: 1 });
 
@@ -51,7 +60,15 @@ export const getLowStockReport = async (
   res: Response
 ) => {
   try {
+    if (!req.user?.organizationId) {
+      return res.status(403).json({
+        success: false,
+        message: "You must belong to a workspace."
+      });
+    }
+
     const products = await Product.find({
+      organization: req.user.organizationId,
       quantity: { $gt: 0 },
       $expr: {
         $lte: ["$quantity", "$minimumStockLevel"]
@@ -82,7 +99,16 @@ export const getStockMovementReport = async (
   res: Response
 ) => {
   try {
-    const movements = await StockMovement.find()
+    if (!req.user?.organizationId) {
+      return res.status(403).json({
+        success: false,
+        message: "You must belong to a workspace."
+      });
+    }
+
+    const movements = await StockMovement.find({
+      organization: req.user.organizationId
+    })
       .populate("product", "name sku")
       .sort({ createdAt: -1 });
 
