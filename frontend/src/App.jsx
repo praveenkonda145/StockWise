@@ -17,6 +17,9 @@ import {
   createWarehouse,
   updateWarehouse,
   deleteWarehouse,
+  getInvitations,
+  createInvitation,
+  revokeInvitation,
 } from './api';
 import './App.css';
 
@@ -54,11 +57,14 @@ function App() {
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
-  // Registration state
+// Registration state
 const [showSignup, setShowSignup] = useState(false);
 const [signupName, setSignupName] = useState('');
 const [signupEmail, setSignupEmail] = useState('');
 const [signupPassword, setSignupPassword] = useState('');
+const [workspaceType, setWorkspaceType] = useState('personal');
+const [workspaceName, setWorkspaceName] = useState('');
+const [invitationCode, setInvitationCode] = useState('');
 const [signupError, setSignupError] = useState('');
 const [signupSuccess, setSignupSuccess] = useState('');
 const [signupLoading, setSignupLoading] = useState(false);
@@ -67,6 +73,14 @@ const [signupLoading, setSignupLoading] = useState(false);
   const [dashboardStats, setDashboardStats] = useState(null);
   const [inventoryReport, setInventoryReport] = useState(null);
   const [warehouses, setWarehouses] = useState([]);
+    // Invitation management state
+  const [invitations, setInvitations] = useState([]);
+  const [invitationLoading, setInvitationLoading] = useState(false);
+  const [invitationError, setInvitationError] = useState('');
+  const [invitationSuccess, setInvitationSuccess] = useState('');
+  const [newInvitationCode, setNewInvitationCode] = useState(null);
+  const [invitationExpiry, setInvitationExpiry] = useState(7);
+  const [invitationMaxUses, setInvitationMaxUses] = useState(10);
   const [showWarehouseModal, setShowWarehouseModal] = useState(false);
   const [editingWarehouse, setEditingWarehouse] = useState(null);
   const [products, setProducts] = useState(initialProducts);
@@ -151,6 +165,37 @@ warehouseName:
 
   loadProducts();
 }, [user]);
+
+// Load invitations when Company Admin opens the Invitations page
+useEffect(() => {
+  if (
+    !user ||
+    user.role !== 'admin' ||
+    user.organization?.type !== 'company' ||
+    activePage !== 'Invitations'
+  ) {
+    return;
+  }
+
+  async function loadInvitations() {
+    setInvitationLoading(true);
+    setInvitationError('');
+
+    try {
+      const result = await getInvitations();
+      setInvitations(result.data || []);
+    } catch (error) {
+      setInvitationError(
+        error.message || 'Failed to load invitations.'
+      );
+    } finally {
+      setInvitationLoading(false);
+    }
+  }
+
+  loadInvitations();
+}, [user, activePage]);
+
 // Load dashboard statistics from MongoDB
 useEffect(() => {
   if (!user) return;
@@ -267,7 +312,10 @@ async function handleSignup(event) {
     const result = await registerUser(
       signupName.trim(),
       signupEmail.trim(),
-      signupPassword
+      signupPassword,
+      workspaceType,
+      workspaceName.trim(),
+      invitationCode.trim()
     );
 
     setSignupSuccess(
@@ -275,9 +323,14 @@ async function handleSignup(event) {
     );
 
     setLoginEmail(signupEmail.trim());
+
     setSignupName('');
     setSignupEmail('');
     setSignupPassword('');
+    setWorkspaceType('personal');
+    setWorkspaceName('');
+    setInvitationCode('');
+
   } catch (error) {
     setSignupError(
       error.message || 'Unable to create account. Please try again.'
@@ -494,14 +547,74 @@ async function deleteProduct(product) {
   }
 }
 
+  // Create a new company invitation
+  async function handleCreateInvitation(event) {
+    event.preventDefault();
+
+    setInvitationLoading(true);
+    setInvitationError('');
+    setInvitationSuccess('');
+    setNewInvitationCode(null);
+
+    try {
+      const result = await createInvitation(
+        Number(invitationExpiry),
+        Number(invitationMaxUses)
+      );
+
+      setNewInvitationCode(result.data.code);
+      setInvitationSuccess('Invitation created successfully!');
+
+      const refreshed = await getInvitations();
+      setInvitations(refreshed.data || []);
+    } catch (error) {
+      setInvitationError(
+        error.message || 'Failed to create invitation.'
+      );
+    } finally {
+      setInvitationLoading(false);
+    }
+  }
+
+  // Revoke an existing company invitation
+  async function handleRevokeInvitation(invitationId) {
+    const confirmed = window.confirm(
+      'Are you sure you want to revoke this invitation?'
+    );
+
+    if (!confirmed) return;
+
+    setInvitationLoading(true);
+    setInvitationError('');
+    setInvitationSuccess('');
+
+    try {
+      await revokeInvitation(invitationId);
+
+      setInvitationSuccess('Invitation revoked successfully!');
+
+      const refreshed = await getInvitations();
+      setInvitations(refreshed.data || []);
+    } catch (error) {
+      setInvitationError(
+        error.message || 'Failed to revoke invitation.'
+      );
+    } finally {
+      setInvitationLoading(false);
+    }
+  }
+
 const navItems = [
   { label: 'Overview', icon: '◫' },
   { label: 'Inventory', icon: '▤' },
   { label: 'Warehouses', icon: '🏭' },
   { label: 'Transactions', icon: '↔' },
   { label: 'Analytics', icon: '▥' },
+  ...(user?.role === 'admin' &&
+    user?.organization?.type === 'company'
+    ? [{ label: 'Invitations', icon: '✉' }]
+    : []),
 ];
-
 
   // Show loading while checking the saved session
   if (authLoading) {
@@ -562,7 +675,47 @@ if (!user && showSignup) {
           maxLength={128}
           required
         />
+        <label style={authStyles.label}>Choose your workspace</label>
 
+        <select
+          style={authStyles.input}
+          value={workspaceType}
+          onChange={(event) => setWorkspaceType(event.target.value)}
+          required
+        >
+          <option value="personal">Create Personal Workspace</option>
+          <option value="company">Create Company Workspace</option>
+          <option value="join">Join Existing Company</option>
+        </select>
+
+        {workspaceType === 'company' && (
+          <>
+            <label style={authStyles.label}>Company name</label>
+            <input
+              style={authStyles.input}
+              type="text"
+              value={workspaceName}
+              onChange={(event) => setWorkspaceName(event.target.value)}
+              placeholder="Enter your company name"
+              maxLength={100}
+              required
+            />
+          </>
+        )}
+
+        {workspaceType === 'join' && (
+          <>
+            <label style={authStyles.label}>Invitation code</label>
+            <input
+              style={authStyles.input}
+              type="text"
+              value={invitationCode}
+              onChange={(event) => setInvitationCode(event.target.value.toUpperCase())}
+              placeholder="Enter your invitation code"
+              required
+            />
+          </>
+        )}
         {signupError && (
           <p style={authStyles.error}>{signupError}</p>
         )}
@@ -1005,38 +1158,186 @@ if (!user && showSignup) {
 )}
 
 
-          {activePage === 'Transactions' && (
-            <div className="panel transactions-panel">
-              <div className="panel-heading">
-                <div>
-                  <h2>Recent activity</h2>
-                  <p>A record of stock movements in your workspace</p>
+
+          {activePage === 'Invitations' &&
+            user?.role === 'admin' &&
+            user?.organization?.type === 'company' && (
+              <div className="panel" style={{ padding: '24px' }}>
+                <div className="panel-heading">
+                  <div>
+                    <h2>Company Invitations</h2>
+                    <p>
+                      Create invitation codes to let staff join your company workspace.
+                    </p>
+                  </div>
+                </div>
+
+                <form onSubmit={handleCreateInvitation}>
+                  <div style={{
+                    display: 'flex',
+                    gap: '16px',
+                    flexWrap: 'wrap',
+                    marginTop: '20px'
+                  }}>
+                    <label>
+                      Expiry (days)
+                      <input
+                        type="number"
+                        min="1"
+                        max="90"
+                        value={invitationExpiry}
+                        onChange={(event) =>
+                          setInvitationExpiry(event.target.value)
+                        }
+                        required
+                      />
+                    </label>
+
+                    <label>
+                      Maximum uses
+                      <input
+                        type="number"
+                        min="1"
+                        max="100"
+                        value={invitationMaxUses}
+                        onChange={(event) =>
+                          setInvitationMaxUses(event.target.value)
+                        }
+                        required
+                      />
+                    </label>
+
+                    <button
+                      type="submit"
+                      className="primary-button"
+                      disabled={invitationLoading}
+                    >
+                      {invitationLoading ? 'Please wait...' : '+ Create invitation'}
+                    </button>
+                  </div>
+                </form>
+
+                {invitationError && (
+                  <p style={{ color: '#dc2626', marginTop: '16px' }}>
+                    {invitationError}
+                  </p>
+                )}
+
+                {invitationSuccess && (
+                  <p style={{ color: '#16a34a', marginTop: '16px' }}>
+                    {invitationSuccess}
+                  </p>
+                )}
+
+                {newInvitationCode && (
+                  <div style={{
+                    marginTop: '20px',
+                    padding: '16px',
+                    border: '1px solid #16a34a',
+                    borderRadius: '10px'
+                  }}>
+                    <strong>New invitation code</strong>
+                    <p style={{ fontSize: '20px', fontWeight: 'bold' }}>
+                      {newInvitationCode}
+                    </p>
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(newInvitationCode);
+                          alert('Invitation code copied!');
+                        } catch {
+                          alert('Could not copy automatically. Please copy the code manually.');
+                        }
+                      }}
+                    >
+                      Copy code
+                    </button>
+                    <p>
+                      Save this code now. It will not be shown again.
+                    </p>
+                  </div>
+                )}
+
+                <div style={{ marginTop: '30px' }}>
+                  <h2 style={{ color: '#111827' }}>Invitation history</h2>
+
+                  {invitationLoading && invitations.length === 0 ? (
+                    <p>Loading invitations...</p>
+                  ) : invitations.length === 0 ? (
+                    <p>No invitations created yet.</p>
+                  ) : (
+                    <div style={{ overflowX: 'auto' }}>
+                      <table style={{
+                        width: '100%',
+                        borderCollapse: 'collapse',
+                        marginTop: '16px',
+                        color: '#1f2937',
+                        backgroundColor: '#ffffff'
+                      }}>
+                        <thead>
+                          <tr>
+<th style={{ textAlign: 'left', padding: '12px' }}>Created</th>
+<th style={{ textAlign: 'left', padding: '12px' }}>Expires</th>
+<th style={{ textAlign: 'left', padding: '12px' }}>Uses</th>
+<th style={{ textAlign: 'left', padding: '12px' }}>Status</th>
+<th style={{ textAlign: 'left', padding: '12px' }}>Action</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {invitations.map((invitation) => {
+                            const expired =
+                              new Date(invitation.expiresAt) < new Date();
+                            const exhausted =
+                              invitation.usedCount >= invitation.maxUses;
+
+                            const status = invitation.revoked
+                              ? 'Revoked'
+                              : expired
+                                ? 'Expired'
+                                : exhausted
+                                  ? 'Fully used'
+                                  : 'Active';
+
+                            return (
+                              <tr key={invitation._id || invitation.id}>
+                                <td style={{ padding: '12px', color: '#111827' }}>
+                                  {new Date(invitation.createdAt).toLocaleDateString()}
+                                </td>
+                                <td style={{ padding: '12px' }}>
+                                  {new Date(invitation.expiresAt).toLocaleDateString()}
+                                </td>
+                                <td style={{ padding: '12px' }}>
+                                  {invitation.usedCount} / {invitation.maxUses}
+                                </td>
+                                <td style={{ padding: '12px' }}>{status}</td>
+                                <td style={{ padding: '12px' }}>
+                                  {status === 'Active' && (
+                                    <button
+                                      type="button"
+                                      className="secondary-button"
+                                      disabled={invitationLoading}
+                                      onClick={() =>
+                                        handleRevokeInvitation(
+                                          invitation._id || invitation.id
+                                        )
+                                      }
+                                    >
+                                      Revoke
+                                    </button>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
               </div>
-
-              {transactions.length === 0 ? (
-                <p className="empty-note">No transactions yet.</p>
-              ) : (
-                transactions.map((transaction) => (
-                  <div className="transaction-row" key={transaction.id}>
-                    <div className={`transaction-symbol ${transaction.type === 'Stock in' ? 'in' : 'out'}`}>
-                      {transaction.type === 'Stock in' ? '↓' : '↑'}
-                    </div>
-                    <div className="transaction-name">
-                      <strong>{transaction.product}</strong>
-                      <span>{transaction.date}</span>
-                    </div>
-                    <span className={`transaction-type ${transaction.type === 'Stock in' ? 'positive' : 'negative'}`}>
-                      {transaction.type}
-                    </span>
-                    <strong className="transaction-quantity">
-                      {transaction.type === 'Stock in' ? '+' : '−'}{transaction.quantity} units
-                    </strong>
-                  </div>
-                ))
-              )}
-            </div>
-          )}
+            )}
 
 {activePage === 'Analytics' && (
   <section className="analytics-grid">

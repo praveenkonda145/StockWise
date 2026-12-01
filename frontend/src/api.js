@@ -29,10 +29,24 @@ export async function loginUser(email, password) {
   });
 }
 // Register a new Staff account
-export async function registerUser(name, email, password) {
+export async function registerUser(
+  name,
+  email,
+  password,
+  workspaceType,
+  workspaceName = '',
+  invitationCode = ''
+) {
   return apiRequest('/auth/register', {
     method: 'POST',
-    body: JSON.stringify({ name, email, password }),
+    body: JSON.stringify({
+      name,
+      email,
+      password,
+      workspaceType,
+      workspaceName,
+      invitationCode,
+    }),
   });
 }
 
@@ -122,5 +136,28 @@ export async function updateWarehouse(warehouseId, warehouseData) {
 export async function deleteWarehouse(warehouseId) {
   return apiRequest(`/warehouses/${warehouseId}`, {
     method: 'DELETE',
+  });
+}
+
+// Get all company invitations
+export async function getInvitations() {
+  return apiRequest('/invitations');
+}
+
+// Create a new company invitation
+export async function createInvitation(expiresInDays = 7, maxUses = 10) {
+  return apiRequest('/invitations', {
+    method: 'POST',
+    body: JSON.stringify({
+      expiresInDays,
+      maxUses,
+    }),
+  });
+}
+
+// Revoke an existing invitation
+export async function revokeInvitation(invitationId) {
+  return apiRequest(`/invitations/${invitationId}/revoke`, {
+    method: 'PATCH',
   });
 }
