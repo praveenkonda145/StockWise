@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   loginUser,
+  registerUser,
   getCurrentUser,
   getProducts,
   stockIn,
@@ -53,6 +54,14 @@ function App() {
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
+  // Registration state
+const [showSignup, setShowSignup] = useState(false);
+const [signupName, setSignupName] = useState('');
+const [signupEmail, setSignupEmail] = useState('');
+const [signupPassword, setSignupPassword] = useState('');
+const [signupError, setSignupError] = useState('');
+const [signupSuccess, setSignupSuccess] = useState('');
+const [signupLoading, setSignupLoading] = useState(false);
 
   // Existing dashboard state
   const [dashboardStats, setDashboardStats] = useState(null);
@@ -246,6 +255,37 @@ useEffect(() => {
       setLoginLoading(false);
     }
   }
+  // Register a new Staff account
+async function handleSignup(event) {
+  event.preventDefault();
+
+  setSignupError('');
+  setSignupSuccess('');
+  setSignupLoading(true);
+
+  try {
+    const result = await registerUser(
+      signupName.trim(),
+      signupEmail.trim(),
+      signupPassword
+    );
+
+    setSignupSuccess(
+      'Account created successfully! You can now sign in.'
+    );
+
+    setLoginEmail(signupEmail.trim());
+    setSignupName('');
+    setSignupEmail('');
+    setSignupPassword('');
+  } catch (error) {
+    setSignupError(
+      error.message || 'Unable to create account. Please try again.'
+    );
+  } finally {
+    setSignupLoading(false);
+  }
+}
 
   // Logout
   function handleLogout() {
@@ -473,7 +513,102 @@ const navItems = [
       </div>
     );
   }
+// Show Sign Up screen
+if (!user && showSignup) {
+  return (
+    <div style={authStyles.loginPage}>
+      <form style={authStyles.loginCard} onSubmit={handleSignup}>
+        <div style={authStyles.brandMark}>S</div>
 
+        <h1 style={authStyles.loginTitle}>
+          Create your account
+        </h1>
+
+        <p style={authStyles.loginDescription}>
+          Join StockWise to manage your inventory.
+        </p>
+
+        <label style={authStyles.label}>Full name</label>
+        <input
+          style={authStyles.input}
+          type="text"
+          value={signupName}
+          onChange={(event) => setSignupName(event.target.value)}
+          placeholder="Enter your full name"
+          autoComplete="name"
+          required
+        />
+
+        <label style={authStyles.label}>Email address</label>
+        <input
+          style={authStyles.input}
+          type="email"
+          value={signupEmail}
+          onChange={(event) => setSignupEmail(event.target.value)}
+          placeholder="Enter your email"
+          autoComplete="email"
+          required
+        />
+
+        <label style={authStyles.label}>Password</label>
+        <input
+          style={authStyles.input}
+          type="password"
+          value={signupPassword}
+          onChange={(event) => setSignupPassword(event.target.value)}
+          placeholder="At least 8 characters"
+          autoComplete="new-password"
+          minLength={8}
+          maxLength={128}
+          required
+        />
+
+        {signupError && (
+          <p style={authStyles.error}>{signupError}</p>
+        )}
+
+        {signupSuccess && (
+          <p style={{ color: '#276749', fontSize: '14px' }}>
+            {signupSuccess}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          disabled={signupLoading}
+          style={{
+            ...authStyles.loginButton,
+            opacity: signupLoading ? 0.7 : 1,
+            cursor: signupLoading ? 'not-allowed' : 'pointer',
+          }}
+        >
+          {signupLoading ? 'Creating account...' : 'Create account'}
+        </button>
+
+        <p style={authStyles.loginFooter}>
+          Already have an account?{' '}
+          <button
+            type="button"
+            onClick={() => {
+              setShowSignup(false);
+              setSignupError('');
+              setSignupSuccess('');
+            }}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: '#276749',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Sign in
+          </button>
+        </p>
+      </form>
+    </div>
+  );
+}
   // Show login screen when the user is not authenticated
   if (!user) {
     return (
@@ -536,8 +671,24 @@ const navItems = [
           </button>
 
           <p style={authStyles.loginFooter}>
-            Secure inventory management
-          </p>
+  New to StockWise?{' '}
+  <button
+    type="button"
+    onClick={() => {
+      setShowSignup(true);
+      setLoginError('');
+    }}
+    style={{
+      background: 'none',
+      border: 'none',
+      color: '#276749',
+      fontWeight: 600,
+      cursor: 'pointer',
+    }}
+  >
+    Create an account
+  </button>
+</p>
         </form>
       </div>
     );

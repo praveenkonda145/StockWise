@@ -28,6 +28,13 @@ export async function loginUser(email, password) {
     body: JSON.stringify({ email, password }),
   });
 }
+// Register a new Staff account
+export async function registerUser(name, email, password) {
+  return apiRequest('/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ name, email, password }),
+  });
+}
 
 export async function getCurrentUser() {
   return apiRequest('/auth/me');
