@@ -1,5 +1,22 @@
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  loginUser,
+  getCurrentUser,
+  getProducts,
+  stockIn,
+  stockOut,
+  createProduct,
+  updateProduct,
+  deleteProduct as deleteProductApi,
+  getStockMovements,
+  getDashboardStats,
+  getInventoryReport,
+  getWarehouses,
+  createWarehouse,
+  updateWarehouse,
+  deleteWarehouse,
+} from './api';
 import './App.css';
 
 const initialProducts = [
@@ -29,8 +46,22 @@ function getStatus(product) {
 }
 
 function App() {
+  // Authentication state
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [loginLoading, setLoginLoading] = useState(false);
+
+  // Existing dashboard state
+  const [dashboardStats, setDashboardStats] = useState(null);
+  const [inventoryReport, setInventoryReport] = useState(null);
+  const [warehouses, setWarehouses] = useState([]);
+  const [showWarehouseModal, setShowWarehouseModal] = useState(false);
+  const [editingWarehouse, setEditingWarehouse] = useState(null);
   const [products, setProducts] = useState(initialProducts);
-  const [transactions, setTransactions] = useState(initialTransactions);
+  const [transactions, setTransactions] = useState([]);
   const [activePage, setActivePage] = useState('Overview');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('All products');
@@ -38,15 +69,197 @@ function App() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
 
-  const [newProduct, setNewProduct] = useState({
-    name: '',
-    sku: '',
-    category: 'Electronics',
-    quantity: '',
-    price: '',
-    threshold: '10',
-    icon: '📦',
-  });
+
+const [newProduct, setNewProduct] = useState({
+  name: '',
+  sku: '',
+  category: 'Electronics',
+  quantity: '',
+  price: '',
+  threshold: '10',
+  warehouse: '',
+  icon: '📦',
+});
+
+
+  // Restore an existing login session
+  useEffect(() => {
+    async function restoreSession() {
+      const token = localStorage.getItem('stockwise_token');
+
+      if (!token) {
+        setAuthLoading(false);
+        return;
+      }
+
+      try {
+        const result = await getCurrentUser();
+        setUser(result.data?.user ?? result.data);
+      } catch (error) {
+        localStorage.removeItem('stockwise_token');
+        setUser(null);
+      } finally {
+        setAuthLoading(false);
+      }
+    }
+
+    restoreSession();
+  }, []);
+  // Load real products from MongoDB after login
+useEffect(() => {
+  if (!user) return;
+
+  async function loadProducts() {
+    try {
+      const result = await getProducts();
+
+
+const realProducts = result.data.map((product) => ({
+  id: product._id,
+  name: product.name,
+  sku: product.sku,
+  category: product.category,
+  quantity: product.quantity,
+  price: product.price,
+  threshold: product.minimumStockLevel,
+warehouse:
+  typeof product.warehouse === 'object' && product.warehouse !== null
+    ? product.warehouse._id
+    : product.warehouse || '',
+
+warehouseName:
+  typeof product.warehouse === 'object' && product.warehouse !== null
+    ? product.warehouse.name
+    : warehouses.find((item) => item._id === product.warehouse)?.name || 'Unassigned',
+}));
+
+
+      setProducts(realProducts);
+    } catch (error) {
+      console.error('Failed to load products:', error);
+    }
+  }
+
+  loadProducts();
+}, [user]);
+// Load dashboard statistics from MongoDB
+useEffect(() => {
+  if (!user) return;
+
+  async function loadDashboardStats() {
+    try {
+      const result = await getDashboardStats();
+      setDashboardStats(result.data);
+    } catch (error) {
+      console.error('Failed to load dashboard statistics:', error);
+    }
+  }
+
+  loadDashboardStats();
+}, [user, products, transactions]);
+// Load inventory report from MongoDB
+useEffect(() => {
+  if (!user) return;
+
+  async function loadInventoryReport() {
+    try {
+      const result = await getInventoryReport();
+      setInventoryReport(result.data);
+    } catch (error) {
+      console.error('Failed to load inventory report:', error);
+    }
+  }
+
+  loadInventoryReport();
+}, [user, products]);
+// Load warehouses from MongoDB
+useEffect(() => {
+  if (!user) return;
+
+  async function loadWarehouses() {
+    try {
+      const result = await getWarehouses();
+      setWarehouses(result.data);
+    } catch (error) {
+      console.error('Failed to load warehouses:', error);
+    }
+  }
+
+  loadWarehouses();
+}, [user]);
+ // Load real stock transactions from MongoDB
+useEffect(() => {
+  if (!user || products.length === 0) return;
+
+  async function loadTransactions() {
+    try {
+      const validProducts = products.filter(
+        (product) => /^[a-f\d]{24}$/i.test(product.id)
+      );
+
+      const movementResults = await Promise.all(
+        validProducts.map(async (product) => {
+          const result = await getStockMovements(product.id);
+
+          return result.data.map((movement) => ({
+            id: movement._id,
+            product: product.name,
+            type: movement.type === 'IN' ? 'Stock in' : 'Stock out',
+            quantity: movement.quantity,
+            date: new Date(movement.createdAt).toLocaleString(),
+          }));
+        })
+      );
+
+      const allTransactions = movementResults
+        .flat()
+        .sort((a, b) => new Date(b.date) - new Date(a.date));
+
+      setTransactions(allTransactions);
+    } catch (error) {
+      console.error('Failed to load stock transactions:', error);
+    }
+  }
+
+  loadTransactions();
+}, [user, products]);
+  // Login
+  async function handleLogin(event) {
+    event.preventDefault();
+
+    setLoginError('');
+    setLoginLoading(true);
+
+    try {
+      const result = await loginUser(loginEmail.trim(), loginPassword);
+
+      if (!result.data?.token || !result.data?.user) {
+        throw new Error('Invalid login response from server.');
+      }
+
+      localStorage.setItem('stockwise_token', result.data.token);
+      setUser(result.data.user);
+      setLoginPassword('');
+    } catch (error) {
+      setLoginError(error.message || 'Unable to sign in. Please try again.');
+    } finally {
+      setLoginLoading(false);
+    }
+  }
+
+  // Logout
+  function handleLogout() {
+    localStorage.removeItem('stockwise_token');
+
+    setUser(null);
+    setLoginEmail('');
+    setLoginPassword('');
+    setLoginError('');
+
+    setActivePage('Overview');
+    setProducts(initialProducts);
+    setTransactions(initialTransactions);
+  }
 
   const totalUnits = products.reduce((sum, product) => sum + product.quantity, 0);
   const inventoryValue = products.reduce((sum, product) => sum + product.quantity * product.price, 0);
@@ -66,20 +279,24 @@ function App() {
     });
   }, [products, search, filter]);
 
-  function changeStock(id, amount) {
-    const product = products.find((item) => item.id === id);
-    if (!product) return;
 
-    const actualChange = amount < 0
-      ? -Math.min(product.quantity, Math.abs(amount))
-      : amount;
+  async function changeStock(id, amount) {
+  const product = products.find((item) => item.id === id);
 
-    if (actualChange === 0) return;
+  if (!product) return;
+
+  try {
+    const result = amount > 0
+      ? await stockIn(id, amount)
+      : await stockOut(id, Math.abs(amount));
+
+    const updatedQuantity =
+      result.data.newQuantity;
 
     setProducts((current) =>
       current.map((item) =>
         item.id === id
-          ? { ...item, quantity: item.quantity + actualChange }
+          ? { ...item, quantity: updatedQuantity }
           : item
       )
     );
@@ -88,26 +305,47 @@ function App() {
       {
         id: Date.now(),
         product: product.name,
-        type: actualChange > 0 ? 'Stock in' : 'Stock out',
-        quantity: Math.abs(actualChange),
+        type: amount > 0 ? 'Stock in' : 'Stock out',
+        quantity: Math.abs(amount),
         date: 'Just now',
       },
       ...current,
     ]);
+  } catch (error) {
+    alert(error.message || 'Failed to update stock.');
   }
+}
 
-  function addProduct(event) {
-    event.preventDefault();
 
-    const product = {
-      id: Date.now(),
+async function addProduct(event) {
+  event.preventDefault();
+
+  try {
+    const productData = {
       name: newProduct.name.trim(),
       sku: newProduct.sku.trim(),
       category: newProduct.category,
       quantity: Number(newProduct.quantity),
       price: Number(newProduct.price),
-      threshold: Number(newProduct.threshold),
-      icon: newProduct.icon,
+      minimumStockLevel: Number(newProduct.threshold),
+      ...(newProduct.warehouse
+        ? { warehouse: newProduct.warehouse }
+        : {}),
+    };
+
+    const result = await createProduct(productData);
+    const saved = result.data;
+
+    const product = {
+      id: saved._id,
+      name: saved.name,
+      sku: saved.sku,
+      category: saved.category,
+      quantity: saved.quantity,
+      price: saved.price,
+      threshold: saved.minimumStockLevel,
+      warehouse: saved.warehouse || '',
+      icon: newProduct.icon || '📦',
     };
 
     setProducts((current) => [product, ...current]);
@@ -119,12 +357,19 @@ function App() {
       quantity: '',
       price: '',
       threshold: '10',
+      warehouse: '',
       icon: '📦',
     });
 
     setShowModal(false);
     setActivePage('Inventory');
+
+    alert('Product added successfully!');
+  } catch (error) {
+    alert(error.message || 'Failed to add product.');
   }
+}
+
 
   // Open the edit form with the selected product's details
   function openEdit(product) {
@@ -138,19 +383,39 @@ function App() {
     setShowEditModal(true);
   }
 
-  // Save the edited product
-  function saveEdit(event) {
-    event.preventDefault();
+// Save the edited product
+async function saveEdit(event) {
+  event.preventDefault();
 
-    if (!editingProduct) return;
+  if (!editingProduct) return;
 
-    const updatedProduct = {
-      ...editingProduct,
+  try {
+    const productData = {
       name: editingProduct.name.trim(),
       sku: editingProduct.sku.trim(),
-      quantity: Number(editingProduct.quantity),
+      category: editingProduct.category,
       price: Number(editingProduct.price),
-      threshold: Number(editingProduct.threshold),
+      minimumStockLevel: Number(editingProduct.threshold),
+      warehouse: editingProduct.warehouse || null,
+    };
+
+    const result = await updateProduct(
+      editingProduct.id,
+      productData
+    );
+
+    const saved = result.data;
+
+    const updatedProduct = {
+      id: saved._id,
+      name: saved.name,
+      sku: saved.sku,
+      category: saved.category,
+      quantity: saved.quantity,
+      price: saved.price,
+      threshold: saved.minimumStockLevel,
+      warehouse: saved.warehouse || '',
+      icon: editingProduct.icon || '📦',
     };
 
     setProducts((current) =>
@@ -161,27 +426,132 @@ function App() {
 
     setShowEditModal(false);
     setEditingProduct(null);
+
+    alert('Product updated successfully!');
+  } catch (error) {
+    alert(error.message || 'Failed to update product.');
   }
+}
 
   // Delete a product after confirmation
-  function deleteProduct(product) {
-    const confirmed = window.confirm(
-      `Are you sure you want to delete "${product.name}"? This action cannot be undone.`
-    );
+async function deleteProduct(product) {
+  const confirmed = window.confirm(
+    `Are you sure you want to delete "${product.name}"? This action cannot be undone.`
+  );
 
-    if (!confirmed) return;
+  if (!confirmed) return;
+
+  try {
+    await deleteProductApi(product.id);
 
     setProducts((current) =>
       current.filter((item) => item.id !== product.id)
     );
+
+    alert('Product deleted successfully!');
+  } catch (error) {
+    alert(error.message || 'Failed to delete product.');
+  }
+}
+
+const navItems = [
+  { label: 'Overview', icon: '◫' },
+  { label: 'Inventory', icon: '▤' },
+  { label: 'Warehouses', icon: '🏭' },
+  { label: 'Transactions', icon: '↔' },
+  { label: 'Analytics', icon: '▥' },
+];
+
+
+  // Show loading while checking the saved session
+  if (authLoading) {
+    return (
+      <div style={authStyles.loadingPage}>
+        <div style={authStyles.brandMark}>S</div>
+        <h2>StockWise</h2>
+        <p>Checking your session...</p>
+      </div>
+    );
   }
 
-  const navItems = [
-    { label: 'Overview', icon: '◫' },
-    { label: 'Inventory', icon: '▤' },
-    { label: 'Transactions', icon: '↔' },
-    { label: 'Analytics', icon: '▥' },
-  ];
+  // Show login screen when the user is not authenticated
+  if (!user) {
+    return (
+      <div style={authStyles.loginPage}>
+        <form style={authStyles.loginCard} onSubmit={handleLogin}>
+          <div style={authStyles.brandMark}>S</div>
+
+          <h1 style={authStyles.loginTitle}>
+            Welcome to StockWise
+          </h1>
+
+          <p style={authStyles.loginDescription}>
+            Sign in to manage your inventory.
+          </p>
+
+          <label style={authStyles.label}>
+            Email address
+          </label>
+
+          <input
+            style={authStyles.input}
+            type="email"
+            value={loginEmail}
+            onChange={(event) => setLoginEmail(event.target.value)}
+            placeholder="Enter your email"
+            autoComplete="username"
+            required
+          />
+
+          <label style={authStyles.label}>
+            Password
+          </label>
+
+          <input
+            style={authStyles.input}
+            type="password"
+            value={loginPassword}
+            onChange={(event) => setLoginPassword(event.target.value)}
+            placeholder="Enter your password"
+            autoComplete="current-password"
+            required
+          />
+
+          {loginError && (
+            <p style={authStyles.error}>
+              {loginError}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={loginLoading}
+            style={{
+              ...authStyles.loginButton,
+              opacity: loginLoading ? 0.7 : 1,
+              cursor: loginLoading ? 'not-allowed' : 'pointer',
+            }}
+          >
+            {loginLoading ? 'Signing in...' : 'Sign in'}
+          </button>
+
+          <p style={authStyles.loginFooter}>
+            Secure inventory management
+          </p>
+        </form>
+      </div>
+    );
+  }
+
+  const displayName = user.name || user.email || 'StockWise User';
+  const displayRole = user.role === 'admin' ? 'Administrator' : 'Staff';
+  const initials = displayName
+    .split(' ')
+    .filter(Boolean)
+    .map((part) => part[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
     <div className="app-shell">
@@ -196,10 +566,10 @@ function App() {
 
         <div className="workspace-label">WORKSPACE</div>
         <div className="workspace-card">
-          <div className="workspace-avatar">A</div>
+          <div className="workspace-avatar">{initials}</div>
           <div className="workspace-info">
-            <strong>Acme Store</strong>
-            <span>Free workspace</span>
+            <strong>{displayName}</strong>
+            <span>{displayRole}</span>
           </div>
           <span className="workspace-chevron">⌄</span>
         </div>
@@ -231,14 +601,24 @@ function App() {
             </button>
           </div>
 
-          <div className="profile">
-            <div className="profile-avatar">AS</div>
-            <div className="profile-info">
-              <strong>Store Admin</strong>
-              <span>Administrator</span>
-            </div>
-            <span className="profile-more">···</span>
-          </div>
+
+<div className="profile">
+  <div className="profile-avatar">{initials}</div>
+
+  <div className="profile-info">
+    <strong>{displayName}</strong>
+    <span>{displayRole}</span>
+  </div>
+
+  <button
+    type="button"
+    className="logout-button"
+    onClick={handleLogout}
+  >
+    ↪ Logout
+  </button>
+</div>
+
         </div>
       </aside>
 
@@ -253,14 +633,21 @@ function App() {
               <span className="status-dot"></span> All systems normal
             </div>
             <button className="icon-button" aria-label="Notifications">♧<i></i></button>
-            <div className="topbar-avatar">AS</div>
+            <div className="topbar-avatar">{initials}</div>
           </div>
         </header>
 
         <div className="page-content">
           <div className="page-heading">
             <div>
-              <div className="eyebrow">SUNDAY, NOVEMBER 08, 2026</div>
+<div className="eyebrow">
+  {new Date().toLocaleDateString('en-IN', {
+    weekday: 'long',
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+  }).toUpperCase()}
+</div>
               <h1>
                 {activePage === 'Overview' ? 'Good evening' : activePage}
                 <span className="heading-period">.</span>
@@ -273,7 +660,6 @@ function App() {
             </div>
 
             <div className="heading-actions">
-              <span className="demo-tag">DEMO DATA</span>
               <button
                 className="secondary-button"
                 onClick={() => setActivePage('Transactions')}
@@ -292,10 +678,37 @@ function App() {
           {activePage === 'Overview' && (
             <>
               <section className="metrics-grid">
-                <MetricCard label="Total products" value={products.length} detail="Unique items in catalogue" icon="▤" tone="violet" />
-                <MetricCard label="Inventory value" value={formatMoney(inventoryValue)} detail="Based on current unit prices" icon="₹" tone="green" />
-                <MetricCard label="Units in stock" value={totalUnits.toLocaleString('en-IN')} detail="Across all products" icon="▦" tone="blue" />
-                <MetricCard label="Need attention" value={lowStock + outOfStock} detail={`${lowStock} low stock · ${outOfStock} out of stock`} icon="!" tone="amber" />
+                <MetricCard
+  label="Total products"
+  value={dashboardStats?.totalProducts ?? products.length}
+  detail="Unique items in catalogue"
+  icon="▤"
+  tone="violet"
+/>
+
+<MetricCard
+  label="Inventory value"
+  value={formatMoney(inventoryValue)}
+  detail="Based on current unit prices"
+  icon="₹"
+  tone="green"
+/>
+
+<MetricCard
+  label="Units in stock"
+  value={(dashboardStats?.totalStockQuantity ?? totalUnits).toLocaleString('en-IN')}
+  detail="Across all products"
+  icon="▦"
+  tone="blue"
+/>
+
+<MetricCard
+  label="Need attention"
+  value={(dashboardStats?.lowStockProducts ?? lowStock) + (dashboardStats?.outOfStockProducts ?? outOfStock)}
+  detail={`${dashboardStats?.lowStockProducts ?? lowStock} low stock · ${dashboardStats?.outOfStockProducts ?? outOfStock} out of stock`}
+  icon="!"
+  tone="amber"
+/>
               </section>
 
               <section className="dashboard-grid">
@@ -378,6 +791,7 @@ function App() {
 
               <ProductTable
                 products={filteredProducts.slice(0, 5)}
+                warehouses={warehouses}
                 search={search}
                 setSearch={setSearch}
                 filter={filter}
@@ -394,6 +808,7 @@ function App() {
           {activePage === 'Inventory' && (
             <ProductTable
               products={filteredProducts}
+              warehouses={warehouses}
               search={search}
               setSearch={setSearch}
               filter={filter}
@@ -404,6 +819,38 @@ function App() {
               onViewAll={() => setShowModal(true)}
             />
           )}
+
+{activePage === 'Warehouses' && (
+  <WarehouseTable
+    warehouses={warehouses}
+    onAdd={() => {
+      setEditingWarehouse(null);
+      setShowWarehouseModal(true);
+    }}
+    onEdit={(warehouse) => {
+      setEditingWarehouse(warehouse);
+      setShowWarehouseModal(true);
+    }}
+    onDelete={async (warehouse) => {
+      const confirmed = window.confirm(
+        `Are you sure you want to delete ${warehouse.name}?`
+      );
+
+      if (!confirmed) return;
+
+      try {
+        await deleteWarehouse(warehouse._id);
+
+        setWarehouses((current) =>
+          current.filter((item) => item._id !== warehouse._id)
+        );
+      } catch (error) {
+        alert(error.message || 'Failed to delete warehouse.');
+      }
+    }}
+  />
+)}
+
 
           {activePage === 'Transactions' && (
             <div className="panel transactions-panel">
@@ -438,63 +885,88 @@ function App() {
             </div>
           )}
 
-          {activePage === 'Analytics' && (
-            <section className="analytics-grid">
-              <div className="panel analytics-card">
-                <div className="panel-heading">
-                  <div>
-                    <h2>Stock distribution</h2>
-                    <p>Current quantity by product</p>
-                  </div>
-                </div>
+{activePage === 'Analytics' && (
+  <section className="analytics-grid">
 
-                <div className="bar-chart">
-                  {products.map((product) => (
-                    <div className="bar-column" key={product.id}>
-                      <strong>{product.quantity}</strong>
-                      <div className="bar-track">
-                        <div
-                          className="bar-fill"
-                          style={{
-                            height: `${Math.max(4, (product.quantity / Math.max(totalUnits, 1)) * 100 * 4)}%`,
-                          }}
-                        ></div>
-                      </div>
-                      <span>{product.name.split(' ')[0]}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+    {/* STOCK DISTRIBUTION */}
+    <div className="panel analytics-card">
+      <div className="panel-heading">
+        <div>
+          <h2>Stock distribution</h2>
+          <p>Current quantity by product</p>
+        </div>
+      </div>
 
-              <div className="panel analytics-card">
-                <div className="panel-heading">
-                  <div>
-                    <h2>Inventory summary</h2>
-                    <p>At a glance</p>
-                  </div>
-                </div>
-                <div className="summary-line">
-                  <span>Total inventory value</span>
-                  <strong>{formatMoney(inventoryValue)}</strong>
-                </div>
-                <div className="summary-line">
-                  <span>Total units</span>
-                  <strong>{totalUnits}</strong>
-                </div>
-                <div className="summary-line">
-                  <span>Low-stock products</span>
-                  <strong>{lowStock}</strong>
-                </div>
-                <div className="summary-line">
-                  <span>Out-of-stock products</span>
-                  <strong>{outOfStock}</strong>
-                </div>
-                <div className="summary-note">
-                  Insights are based on the current demo inventory.
-                </div>
-              </div>
-            </section>
-          )}
+      <div className="bar-chart">
+        {(inventoryReport?.products ?? []).map((product) => (
+          <div className="bar-column" key={product._id}>
+            <strong>{product.quantity}</strong>
+
+            <div className="bar-track">
+              <div
+                className="bar-fill"
+                style={{
+                  height: `${Math.max(
+                    4,
+                    (product.quantity /
+                      Math.max(inventoryReport?.totalStockQuantity ?? 0, 1)) *
+                      100
+                  )}%`,
+                }}
+              ></div>
+            </div>
+
+            <span>{product.name.split(' ')[0]}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    {/* INVENTORY SUMMARY */}
+    <div className="panel analytics-card">
+      <div className="panel-heading">
+        <div>
+          <h2>Inventory summary</h2>
+          <p>At a glance</p>
+        </div>
+      </div>
+
+      <div className="summary-line">
+        <span>Total inventory value</span>
+        <strong>
+          {formatMoney(inventoryReport?.totalStockValue ?? inventoryValue)}
+        </strong>
+      </div>
+
+      <div className="summary-line">
+        <span>Total units</span>
+        <strong>
+          {inventoryReport?.totalStockQuantity ?? totalUnits}
+        </strong>
+      </div>
+
+      <div className="summary-line">
+        <span>Low-stock products</span>
+        <strong>
+          {dashboardStats?.lowStockProducts ?? lowStock}
+        </strong>
+      </div>
+
+      <div className="summary-line">
+        <span>Out-of-stock products</span>
+        <strong>
+          {dashboardStats?.outOfStockProducts ?? outOfStock}
+        </strong>
+      </div>
+
+      <div className="summary-note">
+        Insights are based on live inventory data from MongoDB.
+      </div>
+    </div>
+
+  </section>
+)}
+
 
           <footer className="footer">
             <span>© 2026 StockWise</span>
@@ -576,6 +1048,27 @@ function App() {
                   />
                 </label>
               </div>
+
+<label>
+  Assign warehouse
+  <select
+    value={newProduct.warehouse}
+    onChange={(e) =>
+      setNewProduct({
+        ...newProduct,
+        warehouse: e.target.value,
+      })
+    }
+  >
+    <option value="">No warehouse assigned</option>
+
+    {warehouses.map((warehouse) => (
+      <option key={warehouse._id} value={warehouse._id}>
+        {warehouse.name} - {warehouse.location}
+      </option>
+    ))}
+  </select>
+</label>
 
               <label>
                 Low-stock alert threshold
@@ -701,6 +1194,27 @@ function App() {
                 </label>
               </div>
 
+<label>
+  Assign warehouse
+  <select
+    value={editingProduct.warehouse || ''}
+    onChange={(e) =>
+      setEditingProduct({
+        ...editingProduct,
+        warehouse: e.target.value,
+      })
+    }
+  >
+    <option value="">No warehouse assigned</option>
+
+    {warehouses.map((warehouse) => (
+      <option key={warehouse._id} value={warehouse._id}>
+        {warehouse.name} - {warehouse.location}
+      </option>
+    ))}
+  </select>
+</label>
+
               <label>
                 Low-stock alert threshold
                 <input
@@ -733,9 +1247,238 @@ function App() {
           </div>
         </div>
       )}
+
+      {/* ADD / EDIT WAREHOUSE MODAL */}
+      {showWarehouseModal && (
+        <div
+          className="modal-backdrop"
+          onClick={() => {
+            setShowWarehouseModal(false);
+            setEditingWarehouse(null);
+          }}
+        >
+          <div
+            className="modal"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="modal-heading">
+              <div>
+                <span className="eyebrow">WAREHOUSE MANAGEMENT</span>
+                <h2>
+                  {editingWarehouse ? 'Edit warehouse' : 'Add warehouse'}
+                </h2>
+                <p>
+                  Enter your warehouse details below.
+                </p>
+              </div>
+
+              <button
+                className="modal-close"
+                type="button"
+                onClick={() => {
+                  setShowWarehouseModal(false);
+                  setEditingWarehouse(null);
+                }}
+              >
+                ×
+              </button>
+            </div>
+
+            <form
+              onSubmit={async (event) => {
+                event.preventDefault();
+
+                const formData = new FormData(event.currentTarget);
+
+                const warehouseData = {
+                  name: formData.get('name').trim(),
+                  location: formData.get('location').trim(),
+                  capacity: Number(formData.get('capacity')),
+                };
+
+                try {
+                  if (editingWarehouse) {
+                    await updateWarehouse(
+                      editingWarehouse._id,
+                      warehouseData
+                    );
+                  } else {
+                    await createWarehouse(warehouseData);
+                  }
+
+                  const result = await getWarehouses();
+                  setWarehouses(result.data);
+
+                  setShowWarehouseModal(false);
+                  setEditingWarehouse(null);
+
+                  alert(
+                    editingWarehouse
+                      ? 'Warehouse updated successfully!'
+                      : 'Warehouse added successfully!'
+                  );
+                } catch (error) {
+                  alert(error.message || 'Failed to save warehouse.');
+                }
+              }}
+            >
+              <label>
+                Warehouse name
+                <input
+                  required
+                  name="name"
+                  defaultValue={editingWarehouse?.name || ''}
+                  placeholder="e.g. Main Warehouse"
+                />
+              </label>
+
+              <label>
+                Location
+                <input
+                  required
+                  name="location"
+                  defaultValue={editingWarehouse?.location || ''}
+                  placeholder="e.g. Hyderabad"
+                />
+              </label>
+
+              <label>
+                Storage capacity (units)
+                <input
+                  required
+                  name="capacity"
+                  type="number"
+                  min="0"
+                  defaultValue={editingWarehouse?.capacity ?? ''}
+                  placeholder="e.g. 1000"
+                />
+              </label>
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => {
+                    setShowWarehouseModal(false);
+                    setEditingWarehouse(null);
+                  }}
+                >
+                  Cancel
+                </button>
+
+                <button type="submit" className="primary-button">
+                  {editingWarehouse ? 'Save changes →' : 'Add warehouse →'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
+
+const authStyles = {
+  loadingPage: {
+    minHeight: '100vh',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    background: '#f6f8f7',
+    color: '#263b32',
+    fontFamily: 'Inter, sans-serif',
+  },
+  loginPage: {
+    minHeight: '100vh',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '24px',
+    background: 'linear-gradient(135deg, #f4f7f5 0%, #eaf2ed 100%)',
+    fontFamily: 'Inter, sans-serif',
+  },
+  loginCard: {
+    width: '100%',
+    maxWidth: '420px',
+    padding: '40px',
+    background: '#ffffff',
+    border: '1px solid #e3ebe6',
+    borderRadius: '18px',
+    boxShadow: '0 16px 50px rgba(30, 60, 45, 0.09)',
+    display: 'flex',
+    flexDirection: 'column',
+  },
+  brandMark: {
+    width: '48px',
+    height: '48px',
+    borderRadius: '13px',
+    background: '#276749',
+    color: '#ffffff',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontSize: '25px',
+    fontWeight: 800,
+    marginBottom: '24px',
+  },
+  loginTitle: {
+    color: '#20352b',
+    fontSize: '26px',
+    margin: '0 0 8px',
+  },
+  loginDescription: {
+    color: '#718078',
+    fontSize: '14px',
+    margin: '0 0 28px',
+  },
+  label: {
+    color: '#34483d',
+    fontSize: '13px',
+    fontWeight: 600,
+    marginBottom: '8px',
+  },
+  input: {
+  width: '100%',
+  boxSizing: 'border-box',
+  padding: '13px 14px',
+  marginBottom: '20px',
+  border: '1px solid #52675c',
+  borderRadius: '9px',
+  outlineColor: '#276749',
+  fontSize: '14px',
+  color: '#ffffff',
+  background: '#263b32',
+  caretColor: '#ffffff',
+  },
+  error: {
+    color: '#c0392b',
+    background: '#fff1f0',
+    border: '1px solid #f3d0cc',
+    padding: '11px',
+    borderRadius: '8px',
+    fontSize: '13px',
+    margin: '0 0 16px',
+  },
+  loginButton: {
+    width: '100%',
+    border: 'none',
+    borderRadius: '9px',
+    padding: '14px',
+    background: '#276749',
+    color: '#ffffff',
+    fontSize: '15px',
+    fontWeight: 700,
+    marginTop: '4px',
+  },
+  loginFooter: {
+    textAlign: 'center',
+    color: '#87938c',
+    fontSize: '12px',
+    margin: '22px 0 0',
+  },
+};
 
 function MetricCard({ label, value, detail, icon, tone }) {
   return (
@@ -772,6 +1515,7 @@ function StatusBadge({ status }) {
 
 function ProductTable({
   products,
+  warehouses = [],
   search,
   setSearch,
   filter,
@@ -830,18 +1574,20 @@ function ProductTable({
 
       <div className="table-scroll">
         <table>
-          <thead>
-            <tr>
-              <th>PRODUCT</th>
-              <th>SKU</th>
-              <th>CATEGORY</th>
-              <th>UNIT PRICE</th>
-              <th>QUANTITY</th>
-              <th>STATUS</th>
-              <th>UPDATE STOCK</th>
-              <th>ACTIONS</th>
-            </tr>
-          </thead>
+<thead>
+  <tr>
+    <th>PRODUCT</th>
+    <th>SKU</th>
+    <th>CATEGORY</th>
+    <th>WAREHOUSE</th>
+    <th>UNIT PRICE</th>
+    <th>QUANTITY</th>
+    <th>STATUS</th>
+    <th>UPDATE STOCK</th>
+    <th>ACTIONS</th>
+  </tr>
+</thead>
+
 
           <tbody>
             {products.map((product) => (
@@ -854,8 +1600,21 @@ function ProductTable({
                 </td>
 
                 <td className="sku-cell">{product.sku}</td>
-                <td>{product.category}</td>
-                <td className="price-cell">{formatMoney(product.price)}</td>
+
+<td>{product.category}</td>
+
+<td>
+  {warehouses.find(
+    (warehouse) =>
+      warehouse._id ===
+      (typeof product.warehouse === 'object'
+        ? product.warehouse?._id
+        : product.warehouse)
+  )?.name || 'Unassigned'}
+</td>
+
+<td className="price-cell">{formatMoney(product.price)}</td>
+
 
                 <td>
                   <strong>{product.quantity}</strong>
@@ -928,7 +1687,7 @@ function ProductTable({
 
             {products.length === 0 && (
               <tr>
-                <td colSpan="8" className="empty-table">
+                <td colSpan="9" className="empty-table">
                   No products found. Try another search.
                 </td>
               </tr>
@@ -946,5 +1705,120 @@ function ProductTable({
     </section>
   );
 }
+
+function WarehouseTable({
+  warehouses,
+  onAdd,
+  onEdit,
+  onDelete,
+}) {
+  return (
+    <section className="panel inventory-panel">
+      <div className="inventory-heading">
+        <div>
+          <h2>Warehouse management</h2>
+          <p>Manage your storage locations and capacity</p>
+        </div>
+
+        <button
+          className="primary-button small-button"
+          onClick={onAdd}
+        >
+          ＋ Add warehouse
+        </button>
+      </div>
+
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>WAREHOUSE</th>
+              <th>LOCATION</th>
+              <th>CAPACITY</th>
+              <th>ACTIONS</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {warehouses.map((warehouse) => (
+              <tr key={warehouse._id}>
+                <td>
+                  <div className="table-product">
+                    <div className="product-icon">🏭</div>
+                    <strong>{warehouse.name}</strong>
+                  </div>
+                </td>
+
+                <td>{warehouse.location}</td>
+
+                <td>
+                  <strong>{warehouse.capacity}</strong>
+                  {' '}
+                  <span className="unit-label">units</span>
+                </td>
+
+                <td>
+                  <div style={{
+                    display: 'flex',
+                    gap: '7px',
+                    alignItems: 'center'
+                  }}>
+                    <button
+                      type="button"
+                      onClick={() => onEdit(warehouse)}
+                      style={{
+                        border: '1px solid #d8e2dc',
+                        background: '#f1f7f3',
+                        color: '#276749',
+                        borderRadius: '7px',
+                        padding: '7px 10px',
+                        cursor: 'pointer',
+                        fontWeight: 600,
+                      }}
+                    >
+                      ✎ Edit
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onDelete(warehouse)}
+                      style={{
+                        border: '1px solid #f1d5d5',
+                        background: '#fff4f4',
+                        color: '#c0392b',
+                        borderRadius: '7px',
+                        padding: '7px 10px',
+                        cursor: 'pointer',
+                        fontWeight: 600,
+                      }}
+                    >
+                      × Delete
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+
+            {warehouses.length === 0 && (
+              <tr>
+                <td colSpan="4" className="empty-table">
+                  No warehouses found. Add your first warehouse.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="table-bottom">
+        <span>
+          Showing <strong>{warehouses.length}</strong> warehouses
+        </span>
+        <span>Warehouse data is loaded from MongoDB.</span>
+      </div>
+    </section>
+  );
+}
+
 
 export default App;

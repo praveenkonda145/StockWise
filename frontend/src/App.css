@@ -47,19 +47,23 @@ button {
 
 /* SIDEBAR */
 
+
 .sidebar {
   width: 258px;
   min-width: 258px;
   background: #172b21;
   color: #fff;
-  padding: 30px 19px 20px;
+  padding: 20px 19px 14px;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
   position: sticky;
   top: 0;
   height: 100vh;
+  overflow-y: auto;
+  box-sizing: border-box;
 }
+
 
 .brand {
   display: flex;
@@ -267,10 +271,28 @@ button {
   font-size: 11px;
 }
 
+
 .profile-more {
   margin-left: auto;
-  color: #aab9ae;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #d8e2dc;
+  border-radius: 8px;
+  background: #f1f7f3;
+  color: #276749;
+  font-size: 20px;
+  cursor: pointer;
+  transition: background 0.2s ease;
 }
+
+.profile-more:hover {
+  background: #dceee2;
+  color: #1b4332;
+}
+
 
 /* MAIN AREA */
 
@@ -1453,4 +1475,29 @@ tbody tr:hover {
   .modal {
     padding: 20px;
   }
+}
+
+.logout-button {
+  margin-left: auto;
+  padding: 9px 12px;
+  border: 1px solid #d8e2dc;
+  border-radius: 8px;
+  background: #f1f7f3;
+  color: #276749;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.logout-button:hover {
+  background: #dceee2;
+}
+
+.sidebar-bottom {
+  margin-top: auto;
+  flex-shrink: 0;
+}
+
+.profile {
+  flex-shrink: 0;
 }

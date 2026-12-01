@@ -1,0 +1,119 @@
+
+const API_BASE_URL = 'http://localhost:5000/api';
+
+export async function apiRequest(endpoint, options = {}) {
+  const token = localStorage.getItem('stockwise_token');
+
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers,
+    },
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.message || 'Something went wrong');
+  }
+
+  return result;
+}
+
+export async function loginUser(email, password) {
+  return apiRequest('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export async function getCurrentUser() {
+  return apiRequest('/auth/me');
+}
+export async function getProducts() {
+  return apiRequest('/products');
+}
+// Add stock
+export async function stockIn(productId, quantity = 1) {
+  return apiRequest(`/inventory/${productId}/stock-in`, {
+    method: 'POST',
+    body: JSON.stringify({
+      quantity,
+      note: 'Stock added from StockWise dashboard',
+    }),
+  });
+}
+
+// Remove stock
+export async function stockOut(productId, quantity = 1) {
+  return apiRequest(`/inventory/${productId}/stock-out`, {
+    method: 'POST',
+    body: JSON.stringify({
+      quantity,
+      note: 'Stock removed from StockWise dashboard',
+    }),
+  });
+}
+// Create a new product
+export async function createProduct(productData) {
+  return apiRequest('/products', {
+    method: 'POST',
+    body: JSON.stringify(productData),
+  });
+}
+// Update an existing product
+export async function updateProduct(productId, productData) {
+  return apiRequest(`/products/${productId}`, {
+    method: 'PUT',
+    body: JSON.stringify(productData),
+  });
+}
+// Delete an existing product
+export async function deleteProduct(productId) {
+  return apiRequest(`/products/${productId}`, {
+    method: 'DELETE',
+  });
+}
+// Get stock movement history for a product
+export async function getStockMovements(productId) {
+  return apiRequest(`/inventory/${productId}/movements`);
+}
+// Get dashboard statistics
+export async function getDashboardStats() {
+  return apiRequest('/dashboard/stats');
+}
+
+// Get inventory report from MongoDB
+export async function getInventoryReport() {
+  return apiRequest('/reports/inventory');
+}
+
+// Get all warehouses
+export async function getWarehouses() {
+  return apiRequest('/warehouses');
+}
+
+// Create a warehouse
+export async function createWarehouse(warehouseData) {
+  return apiRequest('/warehouses', {
+    method: 'POST',
+    body: JSON.stringify(warehouseData),
+  });
+}
+
+// Update a warehouse
+export async function updateWarehouse(warehouseId, warehouseData) {
+  return apiRequest(`/warehouses/${warehouseId}`, {
+    method: 'PUT',
+    body: JSON.stringify(warehouseData),
+  });
+}
+
+// Delete a warehouse
+export async function deleteWarehouse(warehouseId) {
+  return apiRequest(`/warehouses/${warehouseId}`, {
+    method: 'DELETE',
+  });
+}
