@@ -7,6 +7,7 @@ import { createHash } from "crypto";
 import User from "../models/User";
 import Organization from "../models/Organization";
 import Invitation from "../models/Invitation";
+import OrganizationMembership from "../models/OrganizationMembership";
 
 // REGISTER USER
 export const registerUser = async (
@@ -16,6 +17,7 @@ export const registerUser = async (
   let createdUserId: string | undefined;
   let createdOrganizationId: string | undefined;
   let reservedInvitationId: string | undefined;
+
 
   try {
     const {
@@ -403,6 +405,172 @@ export const loginUser = async (
     return res.status(500).json({
       success: false,
       message: "Login failed"
+    });
+  }
+};
+
+// JOIN COMPANY USING AN EXISTING ACCOUNT
+export const joinCompany = async (
+  req: Request,
+  res: Response
+) => {
+  let reservedInvitationId: string | undefined;
+  let createdMembershipId: string | undefined;
+
+  try {
+    const { invitationCode } = req.body;
+
+    if (
+      typeof invitationCode !== "string" ||
+      !invitationCode.trim()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invitation code is required"
+      });
+    }
+
+    const cleanCode = invitationCode.trim().toUpperCase();
+
+    const codeHash = createHash("sha256")
+      .update(cleanCode)
+      .digest("hex");
+
+    // Find the existing logged-in user.
+    const user = await User.findById(req.user?.userId);
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User account not found"
+      });
+    }
+
+    // Prevent switching directly from another company.
+    if (user.organization) {
+      const currentWorkspace = await Organization.findById(
+        user.organization
+      ).select("type");
+
+      if (currentWorkspace?.type === "company") {
+        return res.status(409).json({
+          success: false,
+          message: "You already belong to a company workspace"
+        });
+      }
+    }
+
+    // Atomically reserve one invitation use.
+    const invitation = await Invitation.findOneAndUpdate(
+      {
+        codeHash,
+        revoked: false,
+        expiresAt: { $gt: new Date() },
+        $expr: {
+          $lt: ["$usedCount", "$maxUses"]
+        }
+      },
+      {
+        $inc: { usedCount: 1 }
+      },
+      {
+        new: true
+      }
+    );
+
+    if (!invitation) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid, expired, revoked or fully used invitation code"
+      });
+    }
+
+    reservedInvitationId = invitation._id.toString();
+
+    // Verify that the invitation points to a company workspace.
+    const organization = await Organization.findOne({
+      _id: invitation.organization,
+      type: "company"
+    }).select("name type");
+
+    if (!organization) {
+      await Invitation.updateOne(
+        { _id: reservedInvitationId },
+        { $inc: { usedCount: -1 } }
+      );
+
+      reservedInvitationId = undefined;
+
+      return res.status(400).json({
+        success: false,
+        message: "This invitation does not belong to a valid company"
+      });
+    }
+
+// Create a new company membership period.
+const membership = await OrganizationMembership.create({
+  user: user._id,
+  organization: organization._id,
+  joinedAt: new Date(),
+  leftAt: null,
+  status: "active"
+});
+
+createdMembershipId = membership._id.toString();
+
+// Move the existing account into the company.
+// Its Personal Workspace record is NOT deleted.
+user.organization = organization._id;
+user.role = "staff";
+
+await user.save();
+
+createdMembershipId = undefined;
+reservedInvitationId = undefined;
+
+    return res.status(200).json({
+      success: true,
+      message: "You have successfully joined the company",
+      data: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        organization
+      }
+    });
+
+  } catch (error) {
+    // Remove the membership record if joining fails.
+if (createdMembershipId) {
+  try {
+    await OrganizationMembership.deleteOne({
+      _id: createdMembershipId
+    });
+  } catch (membershipRollbackError) {
+    console.error(
+      "Membership rollback error:",
+      membershipRollbackError
+    );
+  }
+}
+    // Restore invitation usage if joining fails.
+    if (reservedInvitationId) {
+      try {
+        await Invitation.updateOne(
+          { _id: reservedInvitationId, usedCount: { $gt: 0 } },
+          { $inc: { usedCount: -1 } }
+        );
+      } catch (rollbackError) {
+        console.error("Invitation rollback error:", rollbackError);
+      }
+    }
+
+    console.error("Join company error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to join company"
     });
   }
 };

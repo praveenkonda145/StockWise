@@ -161,3 +161,21 @@ export async function revokeInvitation(invitationId) {
     method: 'PATCH',
   });
 }
+// Get all members of the company
+export async function getCompanyMembers() {
+  return apiRequest('/auth/members');
+}
+
+// Remove a Staff member from the company
+export async function removeCompanyMember(memberId) {
+  return apiRequest(`/auth/members/${memberId}`, {
+    method: 'DELETE',
+  });
+}
+// Join a company using an existing account
+export async function joinCompany(invitationCode) {
+  return apiRequest('/auth/join-company', {
+    method: 'POST',
+    body: JSON.stringify({ invitationCode }),
+  });
+}

@@ -20,6 +20,9 @@ import {
   getInvitations,
   createInvitation,
   revokeInvitation,
+  getCompanyMembers,
+  removeCompanyMember,
+  joinCompany,
 } from './api';
 import './App.css';
 
@@ -68,6 +71,11 @@ const [invitationCode, setInvitationCode] = useState('');
 const [signupError, setSignupError] = useState('');
 const [signupSuccess, setSignupSuccess] = useState('');
 const [signupLoading, setSignupLoading] = useState(false);
+// Join existing company state
+const [joinInvitationCode, setJoinInvitationCode] = useState('');
+const [joinCompanyError, setJoinCompanyError] = useState('');
+const [joinCompanySuccess, setJoinCompanySuccess] = useState('');
+const [joinCompanyLoading, setJoinCompanyLoading] = useState(false);
 
   // Existing dashboard state
   const [dashboardStats, setDashboardStats] = useState(null);
@@ -81,6 +89,11 @@ const [signupLoading, setSignupLoading] = useState(false);
   const [newInvitationCode, setNewInvitationCode] = useState(null);
   const [invitationExpiry, setInvitationExpiry] = useState(7);
   const [invitationMaxUses, setInvitationMaxUses] = useState(10);
+    // Company members management state
+  const [companyMembers, setCompanyMembers] = useState([]);
+  const [membersLoading, setMembersLoading] = useState(false);
+  const [membersError, setMembersError] = useState('');
+  const [membersSuccess, setMembersSuccess] = useState('');
   const [showWarehouseModal, setShowWarehouseModal] = useState(false);
   const [editingWarehouse, setEditingWarehouse] = useState(null);
   const [products, setProducts] = useState(initialProducts);
@@ -195,6 +208,35 @@ useEffect(() => {
 
   loadInvitations();
 }, [user, activePage]);
+// Load company members when Company Admin opens the Members page
+useEffect(() => {
+  if (
+    !user ||
+    user.role !== 'admin' ||
+    user.organization?.type !== 'company' ||
+    activePage !== 'Members'
+  ) {
+    return;
+  }
+
+  async function loadCompanyMembers() {
+    setMembersLoading(true);
+    setMembersError('');
+
+    try {
+      const result = await getCompanyMembers();
+      setCompanyMembers(result.data || []);
+    } catch (error) {
+      setMembersError(
+        error.message || 'Failed to load company members.'
+      );
+    } finally {
+      setMembersLoading(false);
+    }
+  }
+
+  loadCompanyMembers();
+}, [user, activePage]);
 
 // Load dashboard statistics from MongoDB
 useEffect(() => {
@@ -261,6 +303,7 @@ useEffect(() => {
             type: movement.type === 'IN' ? 'Stock in' : 'Stock out',
             quantity: movement.quantity,
             date: new Date(movement.createdAt).toLocaleString(),
+            performedBy: movement.performedBy?.name || 'Unknown / Historical transaction',
           }));
         })
       );
@@ -300,6 +343,36 @@ useEffect(() => {
       setLoginLoading(false);
     }
   }
+  // Join a company using an existing account
+async function handleJoinCompany(event) {
+  event.preventDefault();
+
+  setJoinCompanyError('');
+  setJoinCompanySuccess('');
+  setJoinCompanyLoading(true);
+
+  try {
+    const result = await joinCompany(joinInvitationCode.trim());
+
+    // Refresh the logged-in user's workspace information
+    const currentUser = await getCurrentUser();
+
+    setUser(currentUser.data.user || currentUser.data);
+
+    setJoinInvitationCode('');
+    setJoinCompanySuccess(
+      result.message || 'Successfully joined the company!'
+    );
+
+    setActivePage('Overview');
+  } catch (error) {
+    setJoinCompanyError(
+      error.message || 'Unable to join the company.'
+    );
+  } finally {
+    setJoinCompanyLoading(false);
+  }
+}
   // Register a new Staff account
 async function handleSignup(event) {
   event.preventDefault();
@@ -604,6 +677,36 @@ async function deleteProduct(product) {
     }
   }
 
+  // Remove a Staff member from the company
+  async function handleRemoveMember(member) {
+    const confirmed = window.confirm(
+      `Are you sure you want to remove ${member.name} (${member.email}) from your company?`
+    );
+
+    if (!confirmed) return;
+
+    setMembersLoading(true);
+    setMembersError('');
+    setMembersSuccess('');
+
+    try {
+      await removeCompanyMember(member._id);
+
+      setMembersSuccess(
+        `${member.name} was removed from the company successfully.`
+      );
+
+      const refreshed = await getCompanyMembers();
+      setCompanyMembers(refreshed.data || []);
+    } catch (error) {
+      setMembersError(
+        error.message || 'Failed to remove staff member.'
+      );
+    } finally {
+      setMembersLoading(false);
+    }
+  }
+
 const navItems = [
   { label: 'Overview', icon: '◫' },
   { label: 'Inventory', icon: '▤' },
@@ -612,7 +715,10 @@ const navItems = [
   { label: 'Analytics', icon: '▥' },
   ...(user?.role === 'admin' &&
     user?.organization?.type === 'company'
-    ? [{ label: 'Invitations', icon: '✉' }]
+    ? [
+    { label: 'Members', icon: '👥' },
+    { label: 'Invitations', icon: '✉' },
+  ]
     : []),
 ];
 
@@ -981,6 +1087,48 @@ if (!user && showSignup) {
 
           {activePage === 'Overview' && (
             <>
+            {user.organization?.type === 'personal' && (
+  <section className="panel" style={{ marginBottom: '24px', padding: '24px' }}>
+    <h2>Join a Company Workspace</h2>
+    <p>Have an invitation code? Enter it to join an existing company.</p>
+
+    <form onSubmit={handleJoinCompany}>
+      <input
+        type="text"
+        value={joinInvitationCode}
+        onChange={(event) => setJoinInvitationCode(event.target.value)}
+        placeholder="Enter company invitation code"
+        required
+        style={{
+          padding: '12px',
+          width: '100%',
+          maxWidth: '400px',
+          marginBottom: '12px',
+          border: '1px solid #ddd',
+          borderRadius: '8px',
+        }}
+      />
+
+      <br />
+
+      <button
+        type="submit"
+        disabled={joinCompanyLoading}
+        className="primary-button"
+      >
+        {joinCompanyLoading ? 'Joining...' : 'Join Company'}
+      </button>
+    </form>
+
+    {joinCompanyError && (
+      <p style={{ color: '#dc2626' }}>{joinCompanyError}</p>
+    )}
+
+    {joinCompanySuccess && (
+      <p style={{ color: '#15803d' }}>{joinCompanySuccess}</p>
+    )}
+  </section>
+)}
               <section className="metrics-grid">
                 <MetricCard
   label="Total products"
@@ -1404,6 +1552,90 @@ if (!user && showSignup) {
                 </div>
               </div>
             )}
+
+{activePage === 'Members' &&
+  user?.role === 'admin' &&
+  user?.organization?.type === 'company' && (
+    <div className="panel" style={{ padding: '24px' }}>
+      <div className="panel-heading">
+        <div>
+          <h2>Company Members</h2>
+          <p>View and manage users who belong to your company workspace.</p>
+        </div>
+      </div>
+
+      {membersError && (
+        <p style={{ color: '#dc2626', marginTop: '16px' }}>
+          {membersError}
+        </p>
+      )}
+
+      {membersSuccess && (
+        <p style={{ color: '#16a34a', marginTop: '16px' }}>
+          {membersSuccess}
+        </p>
+      )}
+
+      {membersLoading && companyMembers.length === 0 ? (
+        <p>Loading company members...</p>
+      ) : companyMembers.length === 0 ? (
+        <p>No members found in this company.</p>
+      ) : (
+        <div style={{ overflowX: 'auto', marginTop: '20px' }}>
+          <table
+            style={{
+              width: '100%',
+              borderCollapse: 'collapse',
+              textAlign: 'left',
+            }}
+          >
+            <thead>
+              <tr>
+                <th style={{ padding: '12px' }}>Name</th>
+                <th style={{ padding: '12px' }}>Email</th>
+                <th style={{ padding: '12px' }}>Role</th>
+                <th style={{ padding: '12px' }}>Action</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {companyMembers.map((member) => (
+                <tr key={member._id}>
+                  <td style={{ padding: '12px' }}>{member.name}</td>
+                  <td style={{ padding: '12px' }}>{member.email}</td>
+                  <td style={{ padding: '12px' }}>
+                    {member.role === 'admin' ? 'Admin' : 'Staff'}
+                  </td>
+                  <td style={{ padding: '12px' }}>
+                    {member.role === 'staff' && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveMember(member)}
+                        disabled={membersLoading}
+                        style={{
+                          background: '#dc2626',
+                          color: '#fff',
+                          border: 'none',
+                          borderRadius: '6px',
+                          padding: '8px 12px',
+                          cursor: membersLoading ? 'not-allowed' : 'pointer',
+                        }}
+                      >
+                        Remove
+                      </button>
+                    )}
+                    {member.role === 'admin' && (
+                      <span>Company Owner</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )}
 
 {activePage === 'Analytics' && (
   <section className="analytics-grid">

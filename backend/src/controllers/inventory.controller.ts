@@ -3,7 +3,7 @@ import { Request, Response } from "express";
 import mongoose from "mongoose";
 import Product from "../models/Product";
 import StockMovement from "../models/StockMovement";
-import User from "../models/User";
+import OrganizationMembership from "../models/OrganizationMembership";
 
 // STOCK IN
 export const stockIn = async (req: Request, res: Response) => {
@@ -83,6 +83,7 @@ const handleStockMovement = async (
             product: product._id,
             organization: organizationId,
             performedBy: req.user!.userId,
+            performedByRole: req.user!.role,
             type,
             quantity,
             previousQuantity,
@@ -170,17 +171,32 @@ export const getStockMovements = async (
       organization: req.user.organizationId
     };
 
-    // Staff can only see movements performed by Staff members
-    if (req.user.role !== "admin") {
-      const staffUsers = await User.find({
-        organization: req.user.organizationId,
-        role: "staff"
-      }).select("_id");
+// Staff can only see transactions from their own
+// recorded company membership periods.
+if (req.user.role !== "admin") {
+  const memberships = await OrganizationMembership.find({
+    user: req.user.userId,
+    organization: req.user.organizationId
+  })
+    .select("joinedAt leftAt")
+    .lean();
 
-      movementFilter.performedBy = {
-        $in: staffUsers.map((user) => user._id)
-      };
+  const membershipDateFilters = memberships.map((membership) => ({
+    createdAt: {
+      $gte: membership.joinedAt,
+      ...(membership.leftAt
+        ? { $lte: membership.leftAt }
+        : {})
     }
+  }));
+
+  if (membershipDateFilters.length > 0) {
+    movementFilter.$or = membershipDateFilters;
+  } else {
+    // No recorded membership means no transaction history.
+    movementFilter._id = { $exists: false };
+  }
+}
 
     const movements = await StockMovement.find(movementFilter)
       .populate("performedBy", "name email role")

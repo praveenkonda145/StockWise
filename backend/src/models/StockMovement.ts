@@ -5,6 +5,7 @@ interface IStockMovement {
   product: Types.ObjectId;
   organization?: Types.ObjectId;
   performedBy: Types.ObjectId;
+performedByRole?: "admin" | "staff";
   type: "IN" | "OUT";
   quantity: number;
   previousQuantity: number;
@@ -27,11 +28,17 @@ const stockMovementSchema = new Schema<IStockMovement>(
       ref: "Organization"
     },
 
-    performedBy: {
-      type: Schema.Types.ObjectId,
-      ref: "User",
-      required: false
-    },
+performedBy: {
+  type: Schema.Types.ObjectId,
+  ref: "User",
+  required: false
+},
+
+performedByRole: {
+  type: String,
+  enum: ["admin", "staff"],
+  required: false
+},
 
     type: {
       type: String,

@@ -4,10 +4,15 @@ import rateLimit from "express-rate-limit";
 
 import {
   registerUser,
-  loginUser
+  loginUser,
+  joinCompany
 } from "../controllers/auth.controller";
-
 import { getCurrentUser } from "../controllers/user.controller";
+import {
+  getCompanyMembers,
+  removeCompanyMember
+} from "../controllers/user.controller";
+import companyAdminOnly from "../middleware/companyAdminOnly";
 import authMiddleware from "../middleware/auth.middleware";
 import adminOnly from "../middleware/role.middleware";
 
@@ -31,6 +36,21 @@ router.post("/login", loginLimiter, loginUser);
 
 // Logged-in users
 router.get("/me", authMiddleware, getCurrentUser);
+router.post("/join-company", authMiddleware, joinCompany);
+// Company Admin member management
+router.get(
+  "/members",
+  authMiddleware,
+  companyAdminOnly,
+  getCompanyMembers
+);
+
+router.delete(
+  "/members/:id",
+  authMiddleware,
+  companyAdminOnly,
+  removeCompanyMember
+);
 
 // Admin-only test route
 router.get("/admin-test", authMiddleware, adminOnly, (req, res) => {
