@@ -12,6 +12,7 @@ import warehouseRoutes from "./routes/warehouse.routes";
 import dashboardRoutes from "./routes/dashboard.routes";
 import reportRoutes from "./routes/report.routes";
 import invitationRoutes from "./routes/invitation.routes";
+import notificationRoutes from "./routes/notification.routes";
 
 const app = express();
 
@@ -30,6 +31,7 @@ app.use("/api/warehouses", warehouseRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/invitations", invitationRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 // Health check
 app.get("/api/health", (_req, res) => {

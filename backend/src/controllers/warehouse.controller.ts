@@ -2,7 +2,7 @@
 import { Request, Response } from "express";
 import mongoose from "mongoose";
 import Warehouse from "../models/Warehouse";
-
+import { createOrganizationNotification } from "../services/notification.service";
 // CREATE warehouse
 export const createWarehouse = async (req: Request, res: Response) => {
   try {
@@ -244,6 +244,24 @@ export const updateWarehouse = async (req: Request, res: Response) => {
     existingWarehouse.set(updates);
 
     const warehouse = await existingWarehouse.save();
+    // Notify other company members after a successful Admin update.
+if (req.user.role === "admin") {
+  try {
+    await createOrganizationNotification({
+      organizationId: req.user.organizationId,
+      actorId: req.user.userId,
+      actorRole: req.user.role,
+      type: "warehouse_updated",
+      resourceId: warehouse._id.toString(),
+      resourceName: warehouse.name
+    });
+  } catch (notificationError) {
+    console.error(
+      "Failed to create warehouse update notifications:",
+      notificationError
+    );
+  }
+}
 
     return res.status(200).json({
       success: true,

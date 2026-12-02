@@ -3,6 +3,7 @@ import { Request, Response } from "express";
 import mongoose from "mongoose";
 import Product from "../models/Product";
 import Warehouse from "../models/Warehouse";
+import { createOrganizationNotification } from "../services/notification.service";
 
 // Check whether the user belongs to a workspace
 const getOrganizationId = (req: Request): string | null => {
@@ -273,6 +274,24 @@ export const updateProduct = async (req: Request, res: Response) => {
         message: "Product not found"
       });
     }
+    // Notify other company members after a successful Admin update.
+if (req.user?.role === "admin") {
+  try {
+    await createOrganizationNotification({
+      organizationId,
+      actorId: req.user.userId,
+      actorRole: req.user.role,
+      type: "product_updated",
+      resourceId: product._id.toString(),
+      resourceName: product.name
+    });
+  } catch (notificationError) {
+    console.error(
+      "Failed to create product update notifications:",
+      notificationError
+    );
+  }
+}
 
     return res.status(200).json({
       success: true,
