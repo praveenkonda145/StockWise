@@ -117,8 +117,8 @@ export async function getLowStockReport() {
 }
 
 // Get stock movement report
-export async function getStockMovementReport() {
-  return apiRequest('/reports/stock-movements');
+export async function getStockMovementReport({ limit = 5, skip = 0 } = {}) {
+  return apiRequest(`/reports/stock-movements?limit=${limit}&skip=${skip}`);
 }
 
 // Get all warehouses

@@ -92,6 +92,11 @@ const [joinCompanyLoading, setJoinCompanyLoading] = useState(false);
   const [stockMovementReport, setStockMovementReport] = useState(null);
   const [reportsLoading, setReportsLoading] = useState(false);
   const [reportsError, setReportsError] = useState('');
+  const [loadingMoreMovements, setLoadingMoreMovements] = useState(false);
+const [stockMovementHasMore, setStockMovementHasMore] = useState(false);
+
+const movementScrollRef = useRef(null);
+const loadingMoreMovementsRef = useRef(false);
   const [warehouses, setWarehouses] = useState([]);
   // Notification management state
   const [notifications, setNotifications] = useState([]);
@@ -346,17 +351,27 @@ useEffect(() => {
     setReportsLoading(true);
     setReportsError('');
 
+    setStockMovementReport(null);
+    setStockMovementHasMore(false);
+    setLoadingMoreMovements(false);
+    loadingMoreMovementsRef.current = false;
+
     try {
       const [lowStockResult, movementResult] = await Promise.all([
         getLowStockReport(),
-        getStockMovementReport(),
+        getStockMovementReport({ limit: 5, skip: 0 }),
       ]);
 
       setLowStockReport(lowStockResult.data);
       setStockMovementReport(movementResult.data);
+      setStockMovementHasMore(
+        movementResult.data.pagination?.hasMore ?? false
+      );
     } catch (error) {
       console.error('Failed to load reports:', error);
-      setReportsError(error.message || 'Failed to load reports. Please try again.');
+      setReportsError(
+        error.message || 'Failed to load reports. Please try again.'
+      );
     } finally {
       setReportsLoading(false);
     }
@@ -364,6 +379,59 @@ useEffect(() => {
 
   loadReports();
 }, [user, activePage, products, transactions]);
+// Load the next 5 stock movements when the user scrolls down.
+async function loadMoreStockMovements() {
+  if (
+    loadingMoreMovementsRef.current ||
+    !stockMovementHasMore ||
+    !stockMovementReport
+  ) {
+    return;
+  }
+
+  loadingMoreMovementsRef.current = true;
+  setLoadingMoreMovements(true);
+
+  try {
+    const currentMovements = stockMovementReport.movements ?? [];
+    const result = await getStockMovementReport({
+      limit: 5,
+      skip: currentMovements.length,
+    });
+
+    const newMovements = result.data.movements ?? [];
+
+    setStockMovementReport((previous) => {
+      if (!previous) return result.data;
+
+      const existingIds = new Set(
+        (previous.movements ?? []).map((movement) => movement._id)
+      );
+
+      const uniqueNewMovements = newMovements.filter(
+        (movement) => !existingIds.has(movement._id)
+      );
+
+      return {
+        ...previous,
+        movements: [
+          ...(previous.movements ?? []),
+          ...uniqueNewMovements,
+        ],
+      };
+    });
+
+    setStockMovementHasMore(
+      result.data.pagination?.hasMore ?? false
+    );
+  } catch (error) {
+    console.error('Failed to load more stock movements:', error);
+    setReportsError(error.message || 'Failed to load more movements.');
+  } finally {
+    loadingMoreMovementsRef.current = false;
+    setLoadingMoreMovements(false);
+  }
+}
 useEffect(() => {
   if (!user) return;
 
@@ -2098,7 +2166,32 @@ const status = invitation.revoked ? 'Revoked' : 'Active';
         </div>
       </div>
 
-      <div className="table-wrapper">
+<div
+  className="table-wrapper stock-movement-scroll"
+  ref={movementScrollRef}
+  onScroll={(event) => {
+    const element = event.currentTarget;
+    const distanceFromBottom =
+      element.scrollHeight -
+      element.scrollTop -
+      element.clientHeight;
+
+    if (distanceFromBottom < 80) {
+      loadMoreStockMovements();
+    }
+  }}
+  onWheel={(event) => {
+    const element = event.currentTarget;
+    const distanceFromBottom =
+      element.scrollHeight -
+      element.scrollTop -
+      element.clientHeight;
+
+    if (event.deltaY > 0 && distanceFromBottom < 80) {
+      loadMoreStockMovements();
+    }
+  }}
+>
         <table>
           <thead>
             <tr>
@@ -2123,6 +2216,19 @@ const status = invitation.revoked ? 'Revoked' : 'Active';
                 </td>
               </tr>
             ))}
+                        {loadingMoreMovements && (
+              <tr>
+                <td colSpan="5">Loading more movements...</td>
+              </tr>
+            )}
+
+            {!loadingMoreMovements &&
+              !stockMovementHasMore &&
+              (stockMovementReport?.movements ?? []).length > 0 && (
+                <tr>
+                  <td colSpan="5">All movements loaded.</td>
+                </tr>
+              )}
             {!(stockMovementReport?.movements ?? []).length && (
               <tr><td colSpan="5">No stock movements found.</td></tr>
             )}
