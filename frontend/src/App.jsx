@@ -70,6 +70,7 @@ function App() {
   const [loginLoading, setLoginLoading] = useState(false);
 // Registration state
 const [showSignup, setShowSignup] = useState(false);
+const [showLanding, setShowLanding] = useState(true);
 const [signupName, setSignupName] = useState('');
 const [signupEmail, setSignupEmail] = useState('');
 const [signupPassword, setSignupPassword] = useState('');
@@ -968,226 +969,546 @@ const navItems = [
       </div>
     );
   }
-// Show Sign Up screen
-if (!user && showSignup) {
+
+// Show public StockWise homepage
+if (!user && showLanding) {
   return (
-    <div style={authStyles.loginPage}>
-      <form style={authStyles.loginCard} onSubmit={handleSignup}>
-        <div style={authStyles.brandMark}>S</div>
+    <div className="sw-home">
+      <div className="sw-home-glow sw-home-glow-one" />
+      <div className="sw-home-glow sw-home-glow-two" />
 
-        <h1 style={authStyles.loginTitle}>
-          Create your account
-        </h1>
+      <header className="sw-home-nav">
+        <a href="#" className="sw-home-brand">
+          <span className="sw-home-brand-icon">S</span>
+          STOCKWISE
+        </a>
 
-        <p style={authStyles.loginDescription}>
-          Join StockWise to manage your inventory.
-        </p>
+        <nav className="sw-home-links">
+          <a href="#features">Features</a>
+          <a href="#how-it-works">How it works</a>
+          <a href="#about">About</a>
+        </nav>
 
-        <label style={authStyles.label}>Full name</label>
-        <input
-          style={authStyles.input}
-          type="text"
-          value={signupName}
-          onChange={(event) => setSignupName(event.target.value)}
-          placeholder="Enter your full name"
-          autoComplete="name"
-          required
-        />
-
-        <label style={authStyles.label}>Email address</label>
-        <input
-          style={authStyles.input}
-          type="email"
-          value={signupEmail}
-          onChange={(event) => setSignupEmail(event.target.value)}
-          placeholder="Enter your email"
-          autoComplete="email"
-          required
-        />
-
-        <label style={authStyles.label}>Password</label>
-        <input
-          style={authStyles.input}
-          type="password"
-          value={signupPassword}
-          onChange={(event) => setSignupPassword(event.target.value)}
-          placeholder="At least 8 characters"
-          autoComplete="new-password"
-          minLength={8}
-          maxLength={128}
-          required
-        />
-        <label style={authStyles.label}>Choose your workspace</label>
-
-        <select
-          style={authStyles.input}
-          value={workspaceType}
-          onChange={(event) => setWorkspaceType(event.target.value)}
-          required
-        >
-          <option value="personal">Create Personal Workspace</option>
-          <option value="company">Create Company Workspace</option>
-          <option value="join">Join Existing Company</option>
-        </select>
-
-        {workspaceType === 'company' && (
-          <>
-            <label style={authStyles.label}>Company name</label>
-            <input
-              style={authStyles.input}
-              type="text"
-              value={workspaceName}
-              onChange={(event) => setWorkspaceName(event.target.value)}
-              placeholder="Enter your company name"
-              maxLength={100}
-              required
-            />
-          </>
-        )}
-
-        {workspaceType === 'join' && (
-          <>
-            <label style={authStyles.label}>Invitation code</label>
-            <input
-              style={authStyles.input}
-              type="text"
-              value={invitationCode}
-              onChange={(event) => setInvitationCode(event.target.value.toUpperCase())}
-              placeholder="Enter your invitation code"
-              required
-            />
-          </>
-        )}
-        {signupError && (
-          <p style={authStyles.error}>{signupError}</p>
-        )}
-
-        {signupSuccess && (
-          <p style={{ color: '#276749', fontSize: '14px' }}>
-            {signupSuccess}
-          </p>
-        )}
-
-        <button
-          type="submit"
-          disabled={signupLoading}
-          style={{
-            ...authStyles.loginButton,
-            opacity: signupLoading ? 0.7 : 1,
-            cursor: signupLoading ? 'not-allowed' : 'pointer',
-          }}
-        >
-          {signupLoading ? 'Creating account...' : 'Create account'}
-        </button>
-
-        <p style={authStyles.loginFooter}>
-          Already have an account?{' '}
+        <div className="sw-home-nav-actions">
           <button
-            type="button"
+            className="sw-home-signin"
             onClick={() => {
+              setShowLanding(false);
               setShowSignup(false);
-              setSignupError('');
-              setSignupSuccess('');
-            }}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#276749',
-              fontWeight: 600,
-              cursor: 'pointer',
             }}
           >
-            Sign in
+            Sign In
           </button>
-        </p>
-      </form>
+          <button
+            className="sw-home-getstarted"
+            onClick={() => {
+              setShowLanding(false);
+              setShowSignup(true);
+            }}
+          >
+            Get Started <span>→</span>
+          </button>
+        </div>
+      </header>
+
+      <main>
+        <section className="sw-home-hero">
+          <div className="sw-home-hero-content">
+            <div className="sw-home-pill">
+              <span className="sw-home-pulse" />
+              SMARTER INVENTORY MANAGEMENT
+            </div>
+
+            <h1>
+              Your inventory.
+              <br />
+              <span>Under control.</span>
+            </h1>
+
+            <p>
+              Manage products, track stock movements, organize warehouses
+              and make smarter decisions with AI-powered insights.
+              Everything your inventory needs, in one place.
+            </p>
+
+            <div className="sw-home-hero-actions">
+              <button
+                className="sw-home-primary"
+                onClick={() => {
+                  setShowLanding(false);
+                  setShowSignup(true);
+                }}
+              >
+                Get Started Free <span>→</span>
+              </button>
+
+              <button
+                className="sw-home-secondary"
+                onClick={() => {
+                  setShowLanding(false);
+                  setShowSignup(false);
+                }}
+              >
+                Sign In
+              </button>
+            </div>
+
+            <div className="sw-home-trust">
+              <span>✦</span> Inventory management made simpler.
+            </div>
+          </div>
+
+          <div className="sw-home-preview">
+            <div className="sw-preview-window">
+              <div className="sw-preview-topbar">
+                <div className="sw-preview-brand">
+                  <span>S</span> StockWise
+                </div>
+                <div className="sw-preview-status">
+                  <span /> Live overview
+                </div>
+              </div>
+
+              <div className="sw-preview-heading">
+                <div>
+                  <span>WORKSPACE OVERVIEW</span>
+                  <h3>Dashboard</h3>
+                </div>
+                <div className="sw-preview-date">Your inventory at a glance</div>
+              </div>
+
+              <div className="sw-preview-stats">
+                <div className="sw-preview-stat">
+                  <span>Total Products</span>
+                  <strong>1,248</strong>
+                  <small>Products tracked</small>
+                </div>
+                <div className="sw-preview-stat">
+                  <span>Stock Quantity</span>
+                  <strong>8,560</strong>
+                  <small>Units in inventory</small>
+                </div>
+                <div className="sw-preview-stat">
+                  <span>Warehouses</span>
+                  <strong>12</strong>
+                  <small>Storage locations</small>
+                </div>
+              </div>
+
+              <div className="sw-preview-lower">
+                <div className="sw-preview-chart">
+                  <span>INVENTORY ACTIVITY</span>
+                  <div className="sw-preview-chart-bars">
+                    {[35, 55, 42, 75, 48, 88, 62, 70, 95, 60, 78, 48].map(
+                      (height, index) => (
+                        <div key={index} style={{ height: `${height}%` }} />
+                      )
+                    )}
+                  </div>
+                  <div className="sw-preview-chart-labels">
+                    <span>Mon</span><span>Wed</span><span>Fri</span><span>Sun</span>
+                  </div>
+                </div>
+
+                <div className="sw-preview-alert">
+                  <span>SMART RESTOCKING</span>
+                  <div className="sw-preview-alert-icon">!</div>
+                  <strong>Stock alerts</strong>
+                  <p>Keep track of products that need attention.</p>
+                  <small>View recommendations →</small>
+                </div>
+              </div>
+
+              <div className="sw-preview-footer">
+                <span><i /> Inventory synced</span>
+                <span>Powered by StockWise AI ✦</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="sw-home-features" id="features">
+          <div className="sw-home-section-heading">
+            <span>BUILT FOR BETTER CONTROL</span>
+            <h2>Everything you need to manage inventory.</h2>
+            <p>One platform to organize your stock and understand your operations.</p>
+          </div>
+
+          <div className="sw-home-feature-grid">
+            <article className="sw-home-feature">
+              <div className="sw-feature-icon">▦</div>
+              <h3>Inventory Management</h3>
+              <p>Manage product details, quantities, categories and stock levels in one place.</p>
+            </article>
+
+            <article className="sw-home-feature">
+              <div className="sw-feature-icon">⌂</div>
+              <h3>Warehouse Management</h3>
+              <p>Organize storage locations and keep your warehouse information accessible.</p>
+            </article>
+
+            <article className="sw-home-feature">
+              <div className="sw-feature-icon">↔</div>
+              <h3>Stock Tracking</h3>
+              <p>Record incoming and outgoing stock and follow your inventory movements.</p>
+            </article>
+
+            <article className="sw-home-feature">
+              <div className="sw-feature-icon">✦</div>
+              <h3>AI Assistant</h3>
+              <p>Ask questions about your inventory and get useful insights and recommendations.</p>
+            </article>
+
+            <article className="sw-home-feature">
+              <div className="sw-feature-icon">⌁</div>
+              <h3>Smart Restocking</h3>
+              <p>Identify low-stock products and prioritize items that need replenishment.</p>
+            </article>
+
+            <article className="sw-home-feature">
+              <div className="sw-feature-icon">▤</div>
+              <h3>Reports & Analytics</h3>
+              <p>Understand stock activity through reports, summaries and analytics.</p>
+            </article>
+          </div>
+        </section>
+
+        <section className="sw-home-how" id="how-it-works">
+          <span>GET STARTED IN MINUTES</span>
+          <h2>A simpler way to manage your stock.</h2>
+          <div className="sw-home-steps">
+            <div><strong>01</strong><h3>Create your workspace</h3><p>Set up a personal or company workspace.</p></div>
+            <div><strong>02</strong><h3>Add your inventory</h3><p>Organize products and warehouses.</p></div>
+            <div><strong>03</strong><h3>Manage with confidence</h3><p>Track stock and use insights to make decisions.</p></div>
+          </div>
+        </section>
+
+        <section className="sw-home-cta" id="about">
+          <span>TAKE CONTROL WITH STOCKWISE</span>
+          <h2>Ready to make inventory management smarter?</h2>
+          <p>Bring your products, warehouses and stock insights together.</p>
+          <button
+            className="sw-home-primary"
+            onClick={() => {
+              setShowLanding(false);
+              setShowSignup(true);
+            }}
+          >
+            Create Your Account <span>→</span>
+          </button>
+        </section>
+      </main>
+
+      <footer className="sw-home-footer">
+        <a href="#" className="sw-home-brand">
+          <span className="sw-home-brand-icon">S</span> STOCKWISE
+        </a>
+        <p>© 2026 StockWise. Inventory, simplified.</p>
+        <button
+          onClick={() => {
+            setShowLanding(false);
+            setShowSignup(false);
+          }}
+        >
+          Sign In
+        </button>
+      </footer>
     </div>
   );
 }
-  // Show login screen when the user is not authenticated
-  if (!user) {
-    return (
-      <div style={authStyles.loginPage}>
-        <form style={authStyles.loginCard} onSubmit={handleLogin}>
-          <div style={authStyles.brandMark}>S</div>
 
-          <h1 style={authStyles.loginTitle}>
-            Welcome to StockWise
-          </h1>
+// Show Sign Up screen
+if (!user && showSignup) {
+  return (
+    <div className="sw-auth-page sw-signup-page">
+      <div className="sw-auth-glow sw-glow-one" />
+      <div className="sw-auth-glow sw-glow-two" />
 
-          <p style={authStyles.loginDescription}>
-            Sign in to manage your inventory.
+      <div className="sw-signup-layout">
+        <section className="sw-signup-info">
+<button
+  type="button"
+  className="sw-auth-logo sw-auth-home-link"
+  onClick={() => {
+    setShowLanding(true);
+    setShowSignup(false);
+    setLoginError('');
+    setSignupError('');
+    setSignupSuccess('');
+  }}
+>
+  <span>✦</span> STOCKWISE
+</button>
+
+          <div className="sw-signup-intro">
+            <span className="sw-eyebrow">GET STARTED WITH STOCKWISE</span>
+            <h1>
+              Take control of
+              <span> your inventory.</span>
+            </h1>
+            <p>
+              Everything you need to manage products, warehouses,
+              stock movements and smarter restocking in one place.
+            </p>
+          </div>
+
+          <div className="sw-benefit-list">
+            <div className="sw-benefit">
+              <span className="sw-benefit-icon">↗</span>
+              <div>
+                <h3>Smarter inventory management</h3>
+                <p>Keep track of products and stock levels in real time.</p>
+              </div>
+            </div>
+
+            <div className="sw-benefit">
+              <span className="sw-benefit-icon">⌂</span>
+              <div>
+                <h3>Warehouse organization</h3>
+                <p>Manage your warehouses and organize your inventory.</p>
+              </div>
+            </div>
+
+            <div className="sw-benefit">
+              <span className="sw-benefit-icon">✧</span>
+              <div>
+                <h3>AI-powered insights</h3>
+                <p>Discover low stock and make smarter restocking decisions.</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="sw-auth-bottom">
+            © 2026 StockWise. Inventory, simplified.
+          </div>
+        </section>
+
+        <section className="sw-signup-form-panel">
+          <div className="sw-signup-form-heading">
+            <span className="sw-eyebrow">CREATE YOUR ACCOUNT</span>
+            <h2>Join StockWise</h2>
+            <p>Set up your account and get started.</p>
+          </div>
+
+          <form className="sw-auth-form" onSubmit={handleSignup}>
+            <label className="sw-field-label">Full name</label>
+            <input
+              className="sw-auth-input"
+              type="text"
+              value={signupName}
+              onChange={(event) => setSignupName(event.target.value)}
+              placeholder="Enter your full name"
+              autoComplete="name"
+              required
+            />
+
+            <label className="sw-field-label">Email address</label>
+            <input
+              className="sw-auth-input"
+              type="email"
+              value={signupEmail}
+              onChange={(event) => setSignupEmail(event.target.value)}
+              placeholder="you@example.com"
+              autoComplete="email"
+              required
+            />
+
+            <label className="sw-field-label">Password</label>
+            <input
+              className="sw-auth-input"
+              type="password"
+              value={signupPassword}
+              onChange={(event) => setSignupPassword(event.target.value)}
+              placeholder="At least 8 characters"
+              autoComplete="new-password"
+              minLength={8}
+              maxLength={128}
+              required
+            />
+
+            <label className="sw-field-label">Choose your workspace</label>
+            <select
+              className="sw-auth-input"
+              value={workspaceType}
+              onChange={(event) => setWorkspaceType(event.target.value)}
+              required
+            >
+              <option value="personal">Create Personal Workspace</option>
+              <option value="company">Create Company Workspace</option>
+              <option value="join">Join Existing Company</option>
+            </select>
+
+            {workspaceType === 'company' && (
+              <>
+                <label className="sw-field-label">Company name</label>
+                <input
+                  className="sw-auth-input"
+                  type="text"
+                  value={workspaceName}
+                  onChange={(event) => setWorkspaceName(event.target.value)}
+                  placeholder="Enter your company name"
+                  maxLength={100}
+                  required
+                />
+              </>
+            )}
+
+            {workspaceType === 'join' && (
+              <>
+                <label className="sw-field-label">Invitation code</label>
+                <input
+                  className="sw-auth-input"
+                  type="text"
+                  value={invitationCode}
+                  onChange={(event) =>
+                    setInvitationCode(event.target.value.toUpperCase())
+                  }
+                  placeholder="Enter your invitation code"
+                  required
+                />
+              </>
+            )}
+
+            {signupError && (
+              <p className="sw-auth-error">{signupError}</p>
+            )}
+
+            {signupSuccess && (
+              <p className="sw-auth-success">{signupSuccess}</p>
+            )}
+
+            <button
+              type="submit"
+              className="sw-auth-submit"
+              disabled={signupLoading}
+            >
+              {signupLoading ? 'Creating account...' : 'Create Account'}
+              <span>↗</span>
+            </button>
+
+            <p className="sw-auth-switch">
+              Already have an account?{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowSignup(false);
+                  setSignupError('');
+                  setSignupSuccess('');
+                }}
+              >
+                Sign in
+              </button>
+            </p>
+          </form>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+// Show login screen when the user is not authenticated
+if (!user) {
+  return (
+    <div className="sw-auth-page sw-login-page">
+      <div className="sw-auth-glow sw-login-glow-one" />
+      <div className="sw-auth-glow sw-login-glow-two" />
+      <div className="sw-auth-glow sw-login-glow-three" />
+
+      <header className="sw-login-header">
+<button
+  type="button"
+  className="sw-auth-logo sw-auth-home-link"
+  onClick={() => {
+    setShowLanding(true);
+    setShowSignup(false);
+    setLoginError('');
+    setSignupError('');
+    setSignupSuccess('');
+  }}
+>
+  <span>✦</span> STOCKWISE
+</button>
+        <span className="sw-login-header-note">
+          INVENTORY MANAGEMENT PLATFORM
+        </span>
+      </header>
+
+      <main className="sw-login-main">
+        <div className="sw-login-card">
+          <div className="sw-login-brand-icon">✦</div>
+
+          <span className="sw-eyebrow">WELCOME BACK</span>
+          <h1>Sign In</h1>
+          <p className="sw-login-description">
+            Access your workspace and take control of your inventory.
           </p>
 
-          <label style={authStyles.label}>
-            Email address
-          </label>
+          <form className="sw-auth-form" onSubmit={handleLogin}>
+            <label className="sw-field-label">Email address</label>
+            <input
+              className="sw-auth-input"
+              type="email"
+              value={loginEmail}
+              onChange={(event) => setLoginEmail(event.target.value)}
+              placeholder="Enter your email"
+              autoComplete="username"
+              required
+            />
 
-          <input
-            style={authStyles.input}
-            type="email"
-            value={loginEmail}
-            onChange={(event) => setLoginEmail(event.target.value)}
-            placeholder="Enter your email"
-            autoComplete="username"
-            required
-          />
+            <label className="sw-field-label">Password</label>
+            <input
+              className="sw-auth-input"
+              type="password"
+              value={loginPassword}
+              onChange={(event) => setLoginPassword(event.target.value)}
+              placeholder="Enter your password"
+              autoComplete="current-password"
+              required
+            />
 
-          <label style={authStyles.label}>
-            Password
-          </label>
+            <div className="sw-login-forgot">
+              <span>Secure access to your workspace</span>
+            </div>
 
-          <input
-            style={authStyles.input}
-            type="password"
-            value={loginPassword}
-            onChange={(event) => setLoginPassword(event.target.value)}
-            placeholder="Enter your password"
-            autoComplete="current-password"
-            required
-          />
+            {loginError && (
+              <p className="sw-auth-error">{loginError}</p>
+            )}
 
-          {loginError && (
-            <p style={authStyles.error}>
-              {loginError}
-            </p>
-          )}
+            <button
+              type="submit"
+              className="sw-auth-submit"
+              disabled={loginLoading}
+            >
+              {loginLoading ? 'Signing in...' : 'Sign In'}
+              <span>↗</span>
+            </button>
+          </form>
 
-          <button
-            type="submit"
-            disabled={loginLoading}
-            style={{
-              ...authStyles.loginButton,
-              opacity: loginLoading ? 0.7 : 1,
-              cursor: loginLoading ? 'not-allowed' : 'pointer',
-            }}
-          >
-            {loginLoading ? 'Signing in...' : 'Sign in'}
-          </button>
+          <div className="sw-auth-divider">
+            <span>NEW TO STOCKWISE?</span>
+          </div>
 
-          <p style={authStyles.loginFooter}>
-  New to StockWise?{' '}
-  <button
-    type="button"
-    onClick={() => {
-      setShowSignup(true);
-      setLoginError('');
-    }}
-    style={{
-      background: 'none',
-      border: 'none',
-      color: '#276749',
-      fontWeight: 600,
-      cursor: 'pointer',
-    }}
-  >
-    Create an account
-  </button>
-</p>
-        </form>
-      </div>
-    );
-  }
+          <p className="sw-auth-switch">
+            Don't have an account?{' '}
+            <button
+              type="button"
+              onClick={() => {
+                setShowSignup(true);
+                setLoginError('');
+              }}
+            >
+              Create an account
+            </button>
+          </p>
+        </div>
+
+        <p className="sw-login-footer">
+          © 2026 StockWise · Smarter inventory. Better decisions.
+        </p>
+      </main>
+    </div>
+  );
+}
 
   const displayName = user.name || user.email || 'StockWise User';
   const displayRole = user.role === 'admin' ? 'Administrator' : 'Staff';
