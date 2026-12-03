@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import Product from "../models/Product";
 import Warehouse from "../models/Warehouse";
 import { createOrganizationNotification } from "../services/notification.service";
+import { createAuditLog } from "../services/audit.service";
 
 // Check whether the user belongs to a workspace
 const getOrganizationId = (req: Request): string | null => {
@@ -72,6 +73,20 @@ export const createProduct = async (req: Request, res: Response) => {
       minimumStockLevel,
       warehouse,
       organization: organizationId
+    });
+    await createAuditLog({
+      organizationId,
+      userId: req.user!.userId,
+      userRole: req.user!.role,
+      action: "product_created",
+      entityType: "product",
+      entityId: product._id.toString(),
+      entityName: product.name,
+      details: {
+        sku: product.sku,
+        category: product.category,
+        quantity: product.quantity
+      }
     });
 
     return res.status(201).json({
@@ -292,7 +307,18 @@ if (req.user?.role === "admin") {
     );
   }
 }
-
+await createAuditLog({
+  organizationId,
+  userId: req.user!.userId,
+  userRole: req.user!.role,
+  action: "product_updated",
+  entityType: "product",
+  entityId: product._id.toString(),
+  entityName: product.name,
+  details: {
+    updatedFields: Object.keys(updates)
+  }
+});
     return res.status(200).json({
       success: true,
       message: "Product updated successfully",
@@ -355,7 +381,19 @@ export const deleteProduct = async (req: Request, res: Response) => {
         message: "Product not found"
       });
     }
-
+await createAuditLog({
+  organizationId,
+  userId: req.user!.userId,
+  userRole: req.user!.role,
+  action: "product_deleted",
+  entityType: "product",
+  entityId: product._id.toString(),
+  entityName: product.name,
+  details: {
+    sku: product.sku,
+    category: product.category
+  }
+});
     return res.status(200).json({
       success: true,
       message: "Product deleted successfully"

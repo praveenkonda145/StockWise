@@ -15,6 +15,7 @@ import {
   getInventoryReport,
   getLowStockReport,
   getStockMovementReport,
+  getAuditLogs,
   getWarehouses,
   createWarehouse,
   updateWarehouse,
@@ -93,7 +94,11 @@ const [joinCompanyLoading, setJoinCompanyLoading] = useState(false);
   const [stockMovementReport, setStockMovementReport] = useState(null);
   const [reportsLoading, setReportsLoading] = useState(false);
   const [reportsError, setReportsError] = useState('');
-  const [loadingMoreMovements, setLoadingMoreMovements] = useState(false);
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [auditLogsRefresh, setAuditLogsRefresh] = useState(0);
+const [auditLogsLoading, setAuditLogsLoading] = useState(false);
+const [auditLogsError, setAuditLogsError] = useState('');
+const [loadingMoreMovements, setLoadingMoreMovements] = useState(false);
 const [stockMovementHasMore, setStockMovementHasMore] = useState(false);
 
 const movementScrollRef = useRef(null);
@@ -380,59 +385,311 @@ useEffect(() => {
 
   loadReports();
 }, [user, activePage, products, transactions]);
+// Load audit logs when the Audit Logs page is opened
+useEffect(() => {
+  if (!user || activePage !== 'Audit Logs') return;
+
+  async function loadAuditLogs() {
+    setAuditLogsLoading(true);
+    setAuditLogsError('');
+
+    try {
+      const result = await getAuditLogs({ limit: 100, skip: 0 });
+      setAuditLogs(result.data || []);
+    } catch (error) {
+      console.error('Failed to load audit logs:', error);
+      setAuditLogsError(error.message || 'Failed to load audit logs.');
+    } finally {
+      setAuditLogsLoading(false);
+    }
+  }
+
+  loadAuditLogs();
+}, [user, activePage, auditLogsRefresh]);
 // Load the next 5 stock movements when the user scrolls down.
-async function loadMoreStockMovements() {
-  if (
-    loadingMoreMovementsRef.current ||
-    !stockMovementHasMore ||
-    !stockMovementReport
-  ) {
+
+// ---------------- REPORT EXPORT FUNCTIONS ----------------
+
+// Escape values safely for CSV files.
+function escapeCsvValue(value) {
+  const text = String(value ?? '');
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+// Download a CSV file.
+function downloadCsv(filename, headers, rows) {
+  const csvContent = [
+    headers.map(escapeCsvValue).join(','),
+    ...rows.map((row) => row.map(escapeCsvValue).join(',')),
+  ].join('\n');
+
+  const blob = new Blob(['\uFEFF' + csvContent], {
+    type: 'text/csv;charset=utf-8;',
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  URL.revokeObjectURL(url);
+}
+
+// Escape HTML before putting report values into the print document.
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[character]);
+}
+
+// Open a print-ready report. Choose "Save as PDF" in the print dialog.
+function printReport(title, headers, rows) {
+  const printWindow = window.open('', '_blank');
+
+  if (!printWindow) {
+    alert('Please allow pop-ups for StockWise to print this report.');
     return;
   }
 
-  loadingMoreMovementsRef.current = true;
-  setLoadingMoreMovements(true);
+  const tableHeaders = headers
+    .map((header) => `<th>${escapeHtml(header)}</th>`)
+    .join('');
 
+  const tableRows = rows.length
+    ? rows.map((row) => `
+        <tr>
+          ${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join('')}
+        </tr>
+      `).join('')
+    : `<tr><td colspan="${headers.length}">No records found.</td></tr>`;
+
+  printWindow.document.write(`
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <title>${escapeHtml(title)} - StockWise</title>
+        <style>
+          body {
+            font-family: Arial, sans-serif;
+            padding: 28px;
+            color: #222;
+          }
+          h1 { margin-bottom: 6px; }
+          p { color: #666; margin-bottom: 24px; }
+          table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+          }
+          th, td {
+            border: 1px solid #ddd;
+            padding: 9px;
+            text-align: left;
+          }
+          th {
+            background: #f1a52b;
+            color: #171717;
+          }
+          tr:nth-child(even) { background: #f7f7f7; }
+          @media print {
+            body { padding: 0; }
+            th { print-color-adjust: exact; }
+          }
+        </style>
+      </head>
+      <body>
+        <h1>${escapeHtml(title)}</h1>
+        <p>StockWise report · Generated ${escapeHtml(new Date().toLocaleString())}</p>
+        <table>
+          <thead><tr>${tableHeaders}</tr></thead>
+          <tbody>${tableRows}</tbody>
+        </table>
+      </body>
+    </html>
+  `);
+
+  printWindow.document.close();
+  printWindow.focus();
+
+  setTimeout(() => {
+    printWindow.print();
+  }, 300);
+}
+
+// Export the latest inventory report.
+async function exportInventoryCsv() {
   try {
-    const currentMovements = stockMovementReport.movements ?? [];
-    const result = await getStockMovementReport({
-      limit: 5,
-      skip: currentMovements.length,
-    });
+    const result = await getInventoryReport();
+    const products = result.data.products ?? [];
 
-    const newMovements = result.data.movements ?? [];
-
-    setStockMovementReport((previous) => {
-      if (!previous) return result.data;
-
-      const existingIds = new Set(
-        (previous.movements ?? []).map((movement) => movement._id)
-      );
-
-      const uniqueNewMovements = newMovements.filter(
-        (movement) => !existingIds.has(movement._id)
-      );
-
-      return {
-        ...previous,
-        movements: [
-          ...(previous.movements ?? []),
-          ...uniqueNewMovements,
-        ],
-      };
-    });
-
-    setStockMovementHasMore(
-      result.data.pagination?.hasMore ?? false
+    downloadCsv(
+      'StockWise-Inventory-Report.csv',
+      ['Product', 'SKU', 'Category', 'Warehouse', 'Quantity', 'Unit Price', 'Stock Value'],
+      products.map((product) => [
+        product.name,
+        product.sku,
+        product.category,
+        product.warehouse?.name ?? 'Unassigned',
+        product.quantity,
+        product.price,
+        product.quantity * product.price,
+      ])
     );
   } catch (error) {
-    console.error('Failed to load more stock movements:', error);
-    setReportsError(error.message || 'Failed to load more movements.');
-  } finally {
-    loadingMoreMovementsRef.current = false;
-    setLoadingMoreMovements(false);
+    alert(error.message || 'Could not export inventory report.');
   }
 }
+
+// Export the latest low-stock report.
+async function exportLowStockCsv() {
+  try {
+    const result = await getLowStockReport();
+    const products = result.data ?? [];
+
+    downloadCsv(
+      'StockWise-Low-Stock-Report.csv',
+      ['Product', 'SKU', 'Warehouse', 'Current Quantity', 'Minimum Stock', 'Shortage'],
+      products.map((product) => [
+        product.name,
+        product.sku,
+        product.warehouse?.name ?? 'Unassigned',
+        product.quantity,
+        product.minimumStockLevel,
+        Math.max(0, product.minimumStockLevel - product.quantity),
+      ])
+    );
+  } catch (error) {
+    alert(error.message || 'Could not export low-stock report.');
+  }
+}
+
+// Fetch every page of stock movements before exporting.
+async function getAllStockMovementsForExport() {
+  const allMovements = [];
+  let skip = 0;
+  let hasMore = true;
+
+  while (hasMore) {
+    const result = await getStockMovementReport({
+      limit: 50,
+      skip,
+    });
+
+    const movements = result.data.movements ?? [];
+    allMovements.push(...movements);
+
+    skip += movements.length;
+    hasMore = result.data.pagination?.hasMore ?? false;
+
+    if (movements.length === 0) break;
+  }
+
+  return allMovements;
+}
+
+// Export the complete stock movement history.
+async function exportStockMovementsCsv() {
+  try {
+    const movements = await getAllStockMovementsForExport();
+
+    downloadCsv(
+      'StockWise-Stock-Movement-Report.csv',
+      ['Product', 'SKU', 'Movement Type', 'Quantity', 'Date'],
+      movements.map((movement) => [
+        movement.product?.name ?? 'Deleted product',
+        movement.product?.sku ?? '',
+        movement.type,
+        movement.quantity,
+        movement.createdAt
+          ? new Date(movement.createdAt).toLocaleString()
+          : '',
+      ])
+    );
+  } catch (error) {
+    alert(error.message || 'Could not export stock movement report.');
+  }
+}
+
+// Print inventory report as PDF.
+async function exportInventoryPdf() {
+  try {
+    const result = await getInventoryReport();
+    const products = result.data.products ?? [];
+
+    printReport(
+      'Inventory Report',
+      ['Product', 'SKU', 'Category', 'Warehouse', 'Quantity', 'Unit Price', 'Stock Value'],
+      products.map((product) => [
+        product.name,
+        product.sku,
+        product.category,
+        product.warehouse?.name ?? 'Unassigned',
+        product.quantity,
+        product.price,
+        product.quantity * product.price,
+      ])
+    );
+  } catch (error) {
+    alert(error.message || 'Could not print inventory report.');
+  }
+}
+
+// Print low-stock report as PDF.
+async function exportLowStockPdf() {
+  try {
+    const result = await getLowStockReport();
+    const products = result.data ?? [];
+
+    printReport(
+      'Low Stock Report',
+      ['Product', 'SKU', 'Warehouse', 'Current Quantity', 'Minimum Stock', 'Shortage'],
+      products.map((product) => [
+        product.name,
+        product.sku,
+        product.warehouse?.name ?? 'Unassigned',
+        product.quantity,
+        product.minimumStockLevel,
+        Math.max(0, product.minimumStockLevel - product.quantity),
+      ])
+    );
+  } catch (error) {
+    alert(error.message || 'Could not print low-stock report.');
+  }
+}
+
+// Print complete stock movement history as PDF.
+async function exportStockMovementsPdf() {
+  try {
+    const movements = await getAllStockMovementsForExport();
+
+    printReport(
+      'Stock Movement Report',
+      ['Product', 'SKU', 'Movement Type', 'Quantity', 'Date'],
+      movements.map((movement) => [
+        movement.product?.name ?? 'Deleted product',
+        movement.product?.sku ?? '',
+        movement.type,
+        movement.quantity,
+        movement.createdAt
+          ? new Date(movement.createdAt).toLocaleString()
+          : '',
+      ])
+    );
+  } catch (error) {
+    alert(error.message || 'Could not print stock movement report.');
+  }
+}
+
+// ---------------- END REPORT EXPORT FUNCTIONS ----------------
+
 useEffect(() => {
   if (!user) return;
 
@@ -949,6 +1206,7 @@ const navItems = [
   { label: 'Transactions', icon: '↔' },
   { label: 'Analytics', icon: '▥' },
   { label: 'Reports', icon: '📊' },
+  { label: 'Audit Logs', icon: '📋' },
   { label: 'AI Assistant', icon: '✦' },
   ...(user?.role === 'admin' &&
     user?.organization?.type === 'company'
@@ -1622,53 +1880,53 @@ if (!user) {
     )}
   </button>
 
-  {showNotifications && (
-    <div className="notification-dropdown">
-      <div className="notification-header">
-        <strong>Notifications</strong>
-        {unreadCount > 0 && (
-          <button type="button" onClick={handleMarkAllNotificationsRead}>
-            Mark all as read
-          </button>
-        )}
-      </div>
-
-      {notificationsLoading ? (
-        <div className="notification-empty">Loading notifications...</div>
-      ) : notifications.length === 0 ? (
-        <div className="notification-empty">You're all caught up!</div>
-      ) : (
-        <div className="notification-list">
-          {notifications.map((notification) => (
-            <button
-              type="button"
-              key={notification._id}
-              className={`notification-item ${notification.isRead ? '' : 'unread'}`}
-              onClick={() => {
-                if (!notification.isRead) {
-                  handleMarkNotificationRead(notification._id);
-                }
-              }}
-            >
-              <div className="notification-item-top">
-                <strong>{notification.resourceName}</strong>
-                {!notification.isRead && (
-                  <span className="notification-unread-dot"></span>
-                )}
-              </div>
-              <p>{notification.message}</p>
-              <small>
-                {notification.actor?.name || 'A team member'} ·{' '}
-                {notification.createdAt
-                  ? new Date(notification.createdAt).toLocaleString()
-                  : ''}
-              </small>
-            </button>
-          ))}
-        </div>
+{showNotifications && (
+  <div className="notification-dropdown">
+    <div className="notification-header">
+      <strong>Notifications</strong>
+      {unreadCount > 0 && (
+        <button type="button" onClick={handleMarkAllNotificationsRead}>
+          Mark all as read
+        </button>
       )}
     </div>
-  )}
+
+    {notificationsLoading ? (
+      <div className="notification-empty">Loading notifications...</div>
+    ) : notifications.length === 0 ? (
+      <div className="notification-empty">You're all caught up!</div>
+    ) : (
+      <div className="notification-list">
+        {notifications.map((notification) => (
+          <button
+            type="button"
+            key={notification._id}
+            className={`notification-item ${notification.isRead ? '' : 'unread'}`}
+            onClick={() => {
+              if (!notification.isRead) {
+                handleMarkNotificationRead(notification._id);
+              }
+            }}
+          >
+            <div className="notification-item-top">
+              <strong>{notification.resourceName}</strong>
+              {!notification.isRead && (
+                <span className="notification-unread-dot"></span>
+              )}
+            </div>
+            <p>{notification.message}</p>
+            <small>
+              {notification.actor?.name || 'A team member'} ·{' '}
+              {notification.createdAt
+                ? new Date(notification.createdAt).toLocaleString()
+                : ''}
+            </small>
+          </button>
+        ))}
+      </div>
+    )}
+  </div>
+)}
 </div>
             <div className="topbar-avatar">{initials}</div>
           </div>
@@ -2369,12 +2627,22 @@ const status = invitation.revoked ? 'Revoked' : 'Active';
 {activePage === 'Reports' && (
   <section className="reports-page">
     <div className="panel">
-      <div className="panel-heading">
-        <div>
-          <h2>Inventory report</h2>
-          <p>Current inventory position and stock valuation</p>
-        </div>
-      </div>
+
+<div className="panel-heading">
+  <div>
+    <h2>Inventory report</h2>
+    <p>Current inventory position and stock valuation</p>
+  </div>
+
+  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+    <button type="button" className="secondary-button" onClick={exportInventoryCsv}>
+      Export CSV
+    </button>
+    <button type="button" className="secondary-button" onClick={exportInventoryPdf}>
+      Export PDF
+    </button>
+  </div>
+</div>
 
       <div className="report-summary-grid">
         <div className="summary-line">
@@ -2425,13 +2693,32 @@ const status = invitation.revoked ? 'Revoked' : 'Active';
     </div>
 
     <div className="panel">
-      <div className="panel-heading">
-        <div>
-          <h2>Low-stock report</h2>
-          <p>Products at or below their minimum stock threshold (excluding zero stock)</p>
-        </div>
-        <strong>{lowStockReport?.length ?? 0} products</strong>
-      </div>
+<div className="panel-heading">
+  <div>
+    <h2>Low-stock report</h2>
+    <p>Products at or below their minimum stock threshold (excluding zero stock)</p>
+  </div>
+
+  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+    <strong>{lowStockReport?.length ?? 0} products</strong>
+
+    <button
+      type="button"
+      className="secondary-button"
+      onClick={exportLowStockCsv}
+    >
+      Export CSV
+    </button>
+
+    <button
+      type="button"
+      className="secondary-button"
+      onClick={exportLowStockPdf}
+    >
+      Export PDF
+    </button>
+  </div>
+</div>
 
       <div className="table-wrapper">
         <table>
@@ -2465,12 +2752,30 @@ const status = invitation.revoked ? 'Revoked' : 'Active';
     </div>
 
     <div className="panel">
-      <div className="panel-heading">
-        <div>
-          <h2>Stock movement report</h2>
-          <p>Incoming and outgoing stock transaction history</p>
-        </div>
-      </div>
+<div className="panel-heading">
+  <div>
+    <h2>Stock movement report</h2>
+    <p>Incoming and outgoing stock transaction history</p>
+  </div>
+
+  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+    <button
+      type="button"
+      className="secondary-button"
+      onClick={exportStockMovementsCsv}
+    >
+      Export CSV
+    </button>
+
+    <button
+      type="button"
+      className="secondary-button"
+      onClick={exportStockMovementsPdf}
+    >
+      Export PDF
+    </button>
+  </div>
+</div>
 
       <div className="report-summary-grid">
         <div className="summary-line">
@@ -2668,7 +2973,87 @@ const status = invitation.revoked ? 'Revoked' : 'Active';
     {reportsError && <p className="error-message">{reportsError}</p>}
   </section>
 )}
+{activePage === 'Audit Logs' && (
+  <section className="reports-page">
+    <div className="panel">
+      <div className="panel-heading">
+        <div>
+          <h2>Audit Logs</h2>
+          <p>Track activity and changes made in your workspace</p>
+        </div>
+        <button
+          className="secondary-button"
+          onClick={() => setAuditLogsRefresh((prev) => prev + 1)}
+        >
+          Refresh
+        </button>
+      </div>
 
+      {auditLogsLoading && <p>Loading audit logs...</p>}
+
+      {auditLogsError && (
+        <p className="error-message">{auditLogsError}</p>
+      )}
+
+      {!auditLogsLoading && !auditLogsError && (
+        <div className="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>User</th>
+                <th>Action</th>
+                <th>Item</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody>
+              {auditLogs.map((log) => (
+                <tr key={log._id}>
+                  <td>
+                    {log.createdAt
+                      ? new Date(log.createdAt).toLocaleString()
+                      : '-'}
+                  </td>
+                  <td>
+                    {log.performedBy?.name || 'Unknown'}
+                    <br />
+                    <small>{log.performedByRole}</small>
+                  </td>
+                  <td>{log.action?.replace(/_/g, ' ')}</td>
+                  <td>
+                    <strong>{log.entityName}</strong>
+                    <br />
+                    <small>{log.entityType}</small>
+                  </td>
+                  <td>
+                    {log.details
+                      ? Object.entries(log.details)
+                          .map(([key, value]) =>
+                            `${key}: ${
+                              typeof value === 'object'
+                                ? JSON.stringify(value)
+                                : value
+                            }`
+                          )
+                          .join(' | ')
+                      : '-'}
+                  </td>
+                </tr>
+              ))}
+
+              {auditLogs.length === 0 && (
+                <tr>
+                  <td colSpan="5">No audit activity found yet.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  </section>
+)}
 {activePage === 'AI Assistant' && (
   <section className="ai-assistant-page">
     <div className="panel ai-chat-panel">

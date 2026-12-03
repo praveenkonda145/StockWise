@@ -219,3 +219,7 @@ export async function askStockWiseAI(question) {
     body: JSON.stringify({ question }),
   });
 }
+// Get audit logs
+export async function getAuditLogs({ limit = 25, skip = 0 } = {}) {
+  return apiRequest(`/audit-logs?limit=${limit}&skip=${skip}`);
+}

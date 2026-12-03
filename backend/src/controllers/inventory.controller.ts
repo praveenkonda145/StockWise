@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import Product from "../models/Product";
 import StockMovement from "../models/StockMovement";
 import OrganizationMembership from "../models/OrganizationMembership";
+import AuditLog from "../models/AuditLog";
 
 // STOCK IN
 export const stockIn = async (req: Request, res: Response) => {
@@ -95,6 +96,26 @@ const handleStockMovement = async (
       );
      
       movement = movements[0];
+            await AuditLog.create(
+        [
+          {
+            organization: organizationId,
+            performedBy: req.user!.userId,
+            performedByRole: req.user!.role,
+            action: type === "IN" ? "stock_in" : "stock_out",
+            entityType: "product",
+            entityId: product._id,
+            entityName: product.name,
+            details: {
+              quantity,
+              previousQuantity,
+              newQuantity,
+              note: note || ""
+            }
+          }
+        ],
+        { session }
+      );
     });
 
     return res.status(200).json({

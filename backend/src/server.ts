@@ -14,6 +14,7 @@ import reportRoutes from "./routes/report.routes";
 import invitationRoutes from "./routes/invitation.routes";
 import notificationRoutes from "./routes/notification.routes";
 import aiRoutes from "./routes/ai.routes";
+import auditRoutes from "./routes/audit.routes";
 
 const app = express();
 
@@ -34,6 +35,7 @@ app.use("/api/reports", reportRoutes);
 app.use("/api/invitations", invitationRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/ai", aiRoutes);
+app.use("/api/audit-logs", auditRoutes);
 
 // Health check
 app.get("/api/health", (_req, res) => {

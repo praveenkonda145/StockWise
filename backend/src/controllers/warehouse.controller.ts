@@ -3,6 +3,7 @@ import { Request, Response } from "express";
 import mongoose from "mongoose";
 import Warehouse from "../models/Warehouse";
 import { createOrganizationNotification } from "../services/notification.service";
+import { createAuditLog } from "../services/audit.service";
 // CREATE warehouse
 export const createWarehouse = async (req: Request, res: Response) => {
   try {
@@ -49,19 +50,34 @@ export const createWarehouse = async (req: Request, res: Response) => {
       });
     }
 
-    const warehouse = await Warehouse.create({
-      name: name.trim(),
-      location: location.trim(),
-      capacity,
-      createdBy: req.user.userId,
-      organization: organizationId
-    });
+const warehouse = await Warehouse.create({
+  name: name.trim(),
+  location: location.trim(),
+  capacity,
+  createdBy: req.user.userId,
+  organization: organizationId
+});
 
-    return res.status(201).json({
-      success: true,
-      message: "Warehouse created successfully",
-      data: warehouse
-    });
+// CREATE AUDIT LOG
+await createAuditLog({
+  organizationId,
+  userId: req.user.userId,
+  userRole: req.user.role,
+  action: "warehouse_created",
+  entityType: "warehouse",
+  entityId: warehouse._id.toString(),
+  entityName: warehouse.name,
+  details: {
+    location: warehouse.location,
+    capacity: warehouse.capacity
+  }
+});
+
+return res.status(201).json({
+  success: true,
+  message: "Warehouse created successfully",
+  data: warehouse
+});
   } catch (error) {
     console.error("Create warehouse error:", error);
 
@@ -244,6 +260,18 @@ export const updateWarehouse = async (req: Request, res: Response) => {
     existingWarehouse.set(updates);
 
     const warehouse = await existingWarehouse.save();
+    await createAuditLog({
+  organizationId: req.user.organizationId!,
+  userId: req.user.userId,
+  userRole: req.user.role,
+  action: "warehouse_updated",
+  entityType: "warehouse",
+  entityId: warehouse._id.toString(),
+  entityName: warehouse.name,
+  details: {
+    updatedFields: Object.keys(updates)
+  }
+});
     // Notify other company members after a successful Admin update.
 if (req.user.role === "admin") {
   try {
@@ -322,6 +350,18 @@ export const deleteWarehouse = async (req: Request, res: Response) => {
     }
 
     await warehouse.deleteOne();
+    await createAuditLog({
+  organizationId: req.user.organizationId!,
+  userId: req.user.userId,
+  userRole: req.user.role,
+  action: "warehouse_deleted",
+  entityType: "warehouse",
+  entityId: warehouse._id.toString(),
+  entityName: warehouse.name,
+  details: {
+    location: warehouse.location
+  }
+});
 
     return res.status(200).json({
       success: true,
