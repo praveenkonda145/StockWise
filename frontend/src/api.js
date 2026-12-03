@@ -211,3 +211,11 @@ export async function markAllNotificationsAsRead() {
     method: 'PATCH',
   });
 }
+
+// Send a question to StockWise AI
+export async function askStockWiseAI(question) {
+  return apiRequest('/ai/chat', {
+    method: 'POST',
+    body: JSON.stringify({ question }),
+  });
+}

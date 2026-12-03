@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import {
   loginUser,
   registerUser,
@@ -29,7 +29,9 @@ import {
   markNotificationAsRead,
   markAllNotificationsAsRead,
   joinCompany,
+  askStockWiseAI,
 } from './api';
+import ReactMarkdown from 'react-markdown';
 import './App.css';
 
 const initialProducts = [
@@ -146,6 +148,26 @@ async function handleMarkAllNotificationsRead() {
   const [products, setProducts] = useState(initialProducts);
   const [transactions, setTransactions] = useState([]);
   const [activePage, setActivePage] = useState('Overview');
+  // StockWise AI chat state
+const [aiMessages, setAiMessages] = useState([
+  {
+    role: 'assistant',
+    content: 'Hello! I am StockWise AI. Ask me about your inventory, low-stock products, warehouses, or restocking recommendations.'
+  }
+]);
+
+const [aiQuestion, setAiQuestion] = useState('');
+const [aiLoading, setAiLoading] = useState(false);
+const [aiError, setAiError] = useState('');
+// StockWise AI auto-scroll
+const aiMessagesEndRef = useRef(null);
+
+useEffect(() => {
+  aiMessagesEndRef.current?.scrollIntoView({
+    behavior: 'smooth',
+    block: 'end'
+  });
+}, [aiMessages, aiLoading, aiError]);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('All products');
   const [showModal, setShowModal] = useState(false);
@@ -746,6 +768,54 @@ const result = await createInvitation();
       setInvitationLoading(false);
     }
   }
+
+  // Send a question to StockWise AI
+  async function handleAskStockWiseAI(questionText = aiQuestion) {
+    const question = questionText.trim();
+
+    if (!question || aiLoading) return;
+
+    setAiError('');
+    setAiQuestion('');
+
+    setAiMessages((previous) => [
+      ...previous,
+      { role: 'user', content: question }
+    ]);
+
+    setAiLoading(true);
+
+    try {
+      const result = await askStockWiseAI(question);
+
+      setAiMessages((previous) => [
+        ...previous,
+        {
+          role: 'assistant',
+          content: result.data?.answer || 'I could not generate an answer.'
+        }
+      ]);
+    } catch (error) {
+      setAiError(error.message || 'Failed to contact StockWise AI.');
+    } finally {
+      setAiLoading(false);
+    }
+  }
+  // Clear StockWise AI conversation
+function handleClearAIChat() {
+  if (aiLoading) return;
+
+  setAiMessages([
+    {
+      role: 'assistant',
+      content: 'Hello! I am StockWise AI. Ask me about your inventory, low-stock products, warehouses, or restocking recommendations.'
+    }
+  ]);
+
+  setAiQuestion('');
+  setAiError('');
+}
+
   // Permanently delete an existing company invitation
   async function handleDeleteInvitation(invitationId) {
     const confirmed = window.confirm(
@@ -810,6 +880,7 @@ const navItems = [
   { label: 'Transactions', icon: '↔' },
   { label: 'Analytics', icon: '▥' },
   { label: 'Reports', icon: '📊' },
+  { label: 'AI Assistant', icon: '✦' },
   ...(user?.role === 'admin' &&
     user?.organization?.type === 'company'
     ? [
@@ -2060,8 +2131,234 @@ const status = invitation.revoked ? 'Revoked' : 'Active';
       </div>
     </div>
 
+    {/* SMART RESTOCKING PRIORITY */}
+    <div className="panel">
+      <div className="panel-heading">
+        <div>
+          <h2>✦ Smart Restocking</h2>
+          <p>Products ranked by stock urgency and shortage</p>
+        </div>
+      </div>
+
+      {(() => {
+        const restockProducts = (inventoryReport?.products ?? [])
+          .filter(
+            (product) =>
+              product.quantity <= product.minimumStockLevel
+          )
+          .map((product) => ({
+            ...product,
+            shortage: Math.max(
+              0,
+              product.minimumStockLevel - product.quantity
+            ),
+            stockRatio:
+              product.minimumStockLevel > 0
+                ? product.quantity / product.minimumStockLevel
+                : 1
+          }))
+          .sort((a, b) => {
+            if (a.quantity === 0 && b.quantity !== 0) return -1;
+            if (b.quantity === 0 && a.quantity !== 0) return 1;
+
+            return (
+              a.stockRatio - b.stockRatio ||
+              b.shortage - a.shortage
+            );
+          });
+
+        return (
+          <>
+            <div className="report-summary-grid">
+              <div className="summary-line">
+                <span>Products requiring attention</span>
+                <strong>{restockProducts.length}</strong>
+              </div>
+              <div className="summary-line">
+                <span>Out of stock</span>
+                <strong>
+                  {restockProducts.filter(
+                    (product) => product.quantity === 0
+                  ).length}
+                </strong>
+              </div>
+            </div>
+
+            <div className="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Priority</th>
+                    <th>Product</th>
+                    <th>Warehouse</th>
+                    <th>Current stock</th>
+                    <th>Minimum level</th>
+                    <th>Suggested reorder</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {restockProducts.map((product, index) => (
+                    <tr key={product._id}>
+                      <td>
+                        {product.quantity === 0
+                          ? 'Critical'
+                          : index === 0
+                          ? 'High'
+                          : 'Medium'}
+                      </td>
+                      <td>{product.name}</td>
+                      <td>
+                        {product.warehouse?.name ?? 'Not assigned'}
+                      </td>
+                      <td>{product.quantity} units</td>
+                      <td>{product.minimumStockLevel} units</td>
+                      <td>{product.shortage} units</td>
+                    </tr>
+                  ))}
+
+                  {!restockProducts.length && (
+                    <tr>
+                      <td colSpan="6">
+                        All products currently meet their minimum stock levels.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="summary-note">
+              Recommendations are based on current stock levels and
+              minimum stock thresholds. They do not automatically
+              change inventory.
+            </div>
+          </>
+        );
+      })()}
+    </div>
+
     {reportsLoading && <p>Loading reports...</p>}
     {reportsError && <p className="error-message">{reportsError}</p>}
+  </section>
+)}
+
+{activePage === 'AI Assistant' && (
+  <section className="ai-assistant-page">
+    <div className="panel ai-chat-panel">
+      <div className="panel-heading">
+        <div>
+          <h2>✦ StockWise AI</h2>
+          <p>Your intelligent inventory management assistant</p>
+        </div>
+        <div className="ai-header-actions">
+  <span className="ai-status">● AI Online</span>
+
+  <button
+    type="button"
+    className="ai-clear-button"
+    onClick={handleClearAIChat}
+    disabled={aiLoading || aiMessages.length <= 1}
+  >
+    Clear Chat
+  </button>
+</div>
+      </div>
+
+      <div className="ai-welcome">
+        <h3>How can I help you today?</h3>
+        <p>
+          Ask questions about your inventory, stock levels,
+          warehouses, demand, and restocking.
+        </p>
+      </div>
+
+      <div className="ai-suggestions">
+        {[
+          'How many products do I have?',
+          'Which products are low on stock?',
+          'Which products should I restock first?',
+          'Analyze my warehouse inventory',
+          'Give me an inventory summary'
+        ].map((question) => (
+          <button
+            key={question}
+            type="button"
+            className="ai-suggestion"
+            disabled={aiLoading}
+            onClick={() => handleAskStockWiseAI(question)}
+          >
+            ✦ {question}
+          </button>
+        ))}
+      </div>
+
+      <div className="ai-messages">
+        {aiMessages.map((message, index) => (
+          <div
+            key={index}
+            className={`ai-message ${
+              message.role === 'user'
+                ? 'ai-user-message'
+                : 'ai-assistant-message'
+            }`}
+          >
+            <div className="ai-message-label">
+              {message.role === 'user' ? 'You' : '✦ StockWise AI'}
+            </div>
+<div className="ai-message-content">
+  <ReactMarkdown>
+  {message.content.replace(/\\\|/g, '|')}
+</ReactMarkdown>
+</div>
+          </div>
+        ))}
+<div ref={aiMessagesEndRef} />
+{aiLoading && (
+  <div className="ai-message ai-assistant-message">
+    <div className="ai-message-label">✦ StockWise AI</div>
+
+    <div className="ai-typing">
+      <span></span>
+      <span></span>
+      <span></span>
+    </div>
+  </div>
+)}
+
+        {aiError && (
+          <div className="error-message">
+            {aiError}
+          </div>
+        )}
+      </div>
+
+      <form
+        className="ai-input-area"
+        onSubmit={(event) => {
+          event.preventDefault();
+          handleAskStockWiseAI();
+        }}
+      >
+        <input
+          type="text"
+          value={aiQuestion}
+          onChange={(event) => setAiQuestion(event.target.value)}
+          placeholder="Ask StockWise AI anything about your inventory..."
+          disabled={aiLoading}
+        />
+        <button
+          type="submit"
+          disabled={aiLoading || !aiQuestion.trim()}
+        >
+          {aiLoading ? 'Thinking...' : 'Send ✦'}
+        </button>
+      </form>
+
+      <div className="ai-disclaimer">
+        AI recommendations are advisory only. Inventory changes
+        must be performed manually.
+      </div>
+    </div>
   </section>
 )}
 
