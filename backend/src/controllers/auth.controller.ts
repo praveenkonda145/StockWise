@@ -318,9 +318,9 @@ export const loginUser = async (
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!emailRegex.test(cleanEmail)) {
-      return res.status(400).json({
+      return res.status(401).json({
         success: false,
-        message: "Please provide a valid email"
+        message: "Invalid email or password"
       });
     }
 
@@ -343,6 +343,28 @@ export const loginUser = async (
       });
     }
 
+    const now = new Date();
+
+    // Check whether account is temporarily locked
+    if (user.lockUntil && user.lockUntil > now) {
+      const remainingSeconds = Math.ceil(
+        (user.lockUntil.getTime() - now.getTime()) / 1000
+      );
+
+      return res.status(429).json({
+        success: false,
+        message: "Too many failed login attempts. Please try again later.",
+        retryAfter: remainingSeconds
+      });
+    }
+
+    // Reset expired lockout
+    if (user.lockUntil && user.lockUntil <= now) {
+      user.failedLoginAttempts = 0;
+      user.lockUntil = undefined;
+      await user.save();
+    }
+
     // Verify password
     const isPasswordCorrect = await bcrypt.compare(
       password,
@@ -350,11 +372,36 @@ export const loginUser = async (
     );
 
     if (!isPasswordCorrect) {
+      user.failedLoginAttempts =
+        (user.failedLoginAttempts || 0) + 1;
+
+      // Lock account after 5 failed attempts
+      if (user.failedLoginAttempts >= 5) {
+        user.lockUntil = new Date(
+          Date.now() + 5 * 60 * 1000
+        );
+
+        await user.save();
+
+        return res.status(429).json({
+          success: false,
+          message: "Too many failed login attempts. Your account is locked for 5 minutes.",
+          retryAfter: 300
+        });
+      }
+
+      await user.save();
+
       return res.status(401).json({
         success: false,
         message: "Invalid email or password"
       });
     }
+
+    // Reset failed attempts after successful login
+    user.failedLoginAttempts = 0;
+    user.lockUntil = undefined;
+    await user.save();
 
     // Check JWT secret
     const jwtSecret = process.env.JWT_SECRET;

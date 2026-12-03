@@ -7,6 +7,8 @@ interface IUser {
   password: string;
   role: "admin" | "staff";
   organization?: mongoose.Types.ObjectId;
+  failedLoginAttempts: number;
+  lockUntil?: Date;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -42,6 +44,16 @@ const userSchema = new Schema<IUser>(
     organization: {
       type: Schema.Types.ObjectId,
       ref: "Organization",
+      default: undefined
+    },
+
+    failedLoginAttempts: {
+      type: Number,
+      default: 0
+    },
+
+    lockUntil: {
+      type: Date,
       default: undefined
     }
   },

@@ -17,7 +17,7 @@ import aiRoutes from "./routes/ai.routes";
 import auditRoutes from "./routes/audit.routes";
 
 const app = express();
-
+app.set("trust proxy", 1);
 // Security middleware
 app.use(helmet());
 
