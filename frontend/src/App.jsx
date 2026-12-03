@@ -13,6 +13,8 @@ import {
   getStockMovements,
   getDashboardStats,
   getInventoryReport,
+  getLowStockReport,
+  getStockMovementReport,
   getWarehouses,
   createWarehouse,
   updateWarehouse,
@@ -20,8 +22,12 @@ import {
   getInvitations,
   createInvitation,
   revokeInvitation,
+  deleteInvitation,
   getCompanyMembers,
   removeCompanyMember,
+  getNotifications,
+  markNotificationAsRead,
+  markAllNotificationsAsRead,
   joinCompany,
 } from './api';
 import './App.css';
@@ -80,15 +86,56 @@ const [joinCompanyLoading, setJoinCompanyLoading] = useState(false);
   // Existing dashboard state
   const [dashboardStats, setDashboardStats] = useState(null);
   const [inventoryReport, setInventoryReport] = useState(null);
+  const [lowStockReport, setLowStockReport] = useState(null);
+  const [stockMovementReport, setStockMovementReport] = useState(null);
+  const [reportsLoading, setReportsLoading] = useState(false);
+  const [reportsError, setReportsError] = useState('');
   const [warehouses, setWarehouses] = useState([]);
+  // Notification management state
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  // Load notifications from the backend
+async function loadNotifications() {
+  setNotificationsLoading(true);
+
+  try {
+    const result = await getNotifications();
+    setNotifications(result.data ?? []);
+    setUnreadCount(result.unreadCount ?? 0);
+  } catch (error) {
+    console.error('Failed to load notifications:', error);
+  } finally {
+    setNotificationsLoading(false);
+  }
+}
+
+// Mark one notification as read
+async function handleMarkNotificationRead(notificationId) {
+  try {
+    await markNotificationAsRead(notificationId);
+    await loadNotifications();
+  } catch (error) {
+    console.error('Failed to mark notification as read:', error);
+  }
+}
+
+// Mark all notifications as read
+async function handleMarkAllNotificationsRead() {
+  try {
+    await markAllNotificationsAsRead();
+    await loadNotifications();
+  } catch (error) {
+    console.error('Failed to mark all notifications as read:', error);
+  }
+}
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
     // Invitation management state
   const [invitations, setInvitations] = useState([]);
   const [invitationLoading, setInvitationLoading] = useState(false);
   const [invitationError, setInvitationError] = useState('');
   const [invitationSuccess, setInvitationSuccess] = useState('');
   const [newInvitationCode, setNewInvitationCode] = useState(null);
-  const [invitationExpiry, setInvitationExpiry] = useState(7);
-  const [invitationMaxUses, setInvitationMaxUses] = useState(10);
     // Company members management state
   const [companyMembers, setCompanyMembers] = useState([]);
   const [membersLoading, setMembersLoading] = useState(false);
@@ -269,6 +316,32 @@ useEffect(() => {
   loadInventoryReport();
 }, [user, products]);
 // Load warehouses from MongoDB
+// Load reports when the Reports page is opened
+useEffect(() => {
+  if (!user || activePage !== 'Reports') return;
+
+  async function loadReports() {
+    setReportsLoading(true);
+    setReportsError('');
+
+    try {
+      const [lowStockResult, movementResult] = await Promise.all([
+        getLowStockReport(),
+        getStockMovementReport(),
+      ]);
+
+      setLowStockReport(lowStockResult.data);
+      setStockMovementReport(movementResult.data);
+    } catch (error) {
+      console.error('Failed to load reports:', error);
+      setReportsError(error.message || 'Failed to load reports. Please try again.');
+    } finally {
+      setReportsLoading(false);
+    }
+  }
+
+  loadReports();
+}, [user, activePage, products, transactions]);
 useEffect(() => {
   if (!user) return;
 
@@ -630,10 +703,7 @@ async function deleteProduct(product) {
     setNewInvitationCode(null);
 
     try {
-      const result = await createInvitation(
-        Number(invitationExpiry),
-        Number(invitationMaxUses)
-      );
+const result = await createInvitation();
 
       setNewInvitationCode(result.data.code);
       setInvitationSuccess('Invitation created successfully!');
@@ -676,7 +746,33 @@ async function deleteProduct(product) {
       setInvitationLoading(false);
     }
   }
+  // Permanently delete an existing company invitation
+  async function handleDeleteInvitation(invitationId) {
+    const confirmed = window.confirm(
+      'Are you sure you want to permanently delete this invitation? This cannot be undone.'
+    );
 
+    if (!confirmed) return;
+
+    setInvitationLoading(true);
+    setInvitationError('');
+    setInvitationSuccess('');
+
+    try {
+      await deleteInvitation(invitationId);
+
+      setInvitationSuccess('Invitation deleted successfully!');
+
+      const refreshed = await getInvitations();
+      setInvitations(refreshed.data || []);
+    } catch (error) {
+      setInvitationError(
+        error.message || 'Failed to delete invitation.'
+      );
+    } finally {
+      setInvitationLoading(false);
+    }
+  }
   // Remove a Staff member from the company
   async function handleRemoveMember(member) {
     const confirmed = window.confirm(
@@ -713,6 +809,7 @@ const navItems = [
   { label: 'Warehouses', icon: '🏭' },
   { label: 'Transactions', icon: '↔' },
   { label: 'Analytics', icon: '▥' },
+  { label: 'Reports', icon: '📊' },
   ...(user?.role === 'admin' &&
     user?.organization?.type === 'company'
     ? [
@@ -970,7 +1067,7 @@ if (!user && showSignup) {
         <div className="brand">
           <div className="brand-mark">S</div>
           <div>
-            <div className="brand-name">stockwise<span>.</span></div>
+            <div className="brand-name">StockWise<span>.</span></div>
             <div className="brand-caption">INVENTORY INTELLIGENCE</div>
           </div>
         </div>
@@ -1042,7 +1139,77 @@ if (!user && showSignup) {
             <div className="system-status">
               <span className="status-dot"></span> All systems normal
             </div>
-            <button className="icon-button" aria-label="Notifications">♧<i></i></button>
+            <div className="notification-wrapper">
+  <button
+    type="button"
+    className="icon-button"
+    aria-label="Notifications"
+    onClick={() => {
+      const nextState = !showNotifications;
+      setShowNotifications(nextState);
+
+      if (nextState) {
+        loadNotifications();
+      }
+    }}
+  >
+    ♧
+    <i></i>
+    {unreadCount > 0 && (
+      <span className="notification-badge">
+        {unreadCount > 99 ? '99+' : unreadCount}
+      </span>
+    )}
+  </button>
+
+  {showNotifications && (
+    <div className="notification-dropdown">
+      <div className="notification-header">
+        <strong>Notifications</strong>
+        {unreadCount > 0 && (
+          <button type="button" onClick={handleMarkAllNotificationsRead}>
+            Mark all as read
+          </button>
+        )}
+      </div>
+
+      {notificationsLoading ? (
+        <div className="notification-empty">Loading notifications...</div>
+      ) : notifications.length === 0 ? (
+        <div className="notification-empty">You're all caught up!</div>
+      ) : (
+        <div className="notification-list">
+          {notifications.map((notification) => (
+            <button
+              type="button"
+              key={notification._id}
+              className={`notification-item ${notification.isRead ? '' : 'unread'}`}
+              onClick={() => {
+                if (!notification.isRead) {
+                  handleMarkNotificationRead(notification._id);
+                }
+              }}
+            >
+              <div className="notification-item-top">
+                <strong>{notification.resourceName}</strong>
+                {!notification.isRead && (
+                  <span className="notification-unread-dot"></span>
+                )}
+              </div>
+              <p>{notification.message}</p>
+              <small>
+                {notification.actor?.name || 'A team member'} ·{' '}
+                {notification.createdAt
+                  ? new Date(notification.createdAt).toLocaleString()
+                  : ''}
+              </small>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )}
+</div>
             <div className="topbar-avatar">{initials}</div>
           </div>
         </header>
@@ -1157,9 +1324,20 @@ if (!user && showSignup) {
 <MetricCard
   label="Need attention"
   value={(dashboardStats?.lowStockProducts ?? lowStock) + (dashboardStats?.outOfStockProducts ?? outOfStock)}
-  detail={`${dashboardStats?.lowStockProducts ?? lowStock} low stock · ${dashboardStats?.outOfStockProducts ?? outOfStock} out of stock`}
+  detail={
+  <>
+    <span className="attention-low">
+      {dashboardStats?.lowStockProducts ?? lowStock} low stock
+    </span>
+    {" · "}
+    <span className="attention-out">
+      {dashboardStats?.outOfStockProducts ?? outOfStock} out of stock
+    </span>
+  </>
+}
   icon="!"
   tone="amber"
+  className="attention-metric"
 />
               </section>
 
@@ -1175,12 +1353,21 @@ if (!user && showSignup) {
 
                   <div className="stock-overview">
                     <div className="donut-wrap">
-                      <div className="donut-chart">
-                        <div className="donut-center">
-                          <strong>{products.length}</strong>
-                          <span>Products</span>
-                        </div>
-                      </div>
+<div
+  className="donut-chart"
+  style={{
+    background: `conic-gradient(
+      #55c6a3 0% ${products.length ? (products.filter((p) => getStatus(p) === 'In stock').length / products.length) * 100 : 0}%,
+      #e9b85f ${products.length ? (products.filter((p) => getStatus(p) === 'In stock').length / products.length) * 100 : 0}% ${products.length ? ((products.filter((p) => getStatus(p) === 'In stock').length + lowStock) / products.length) * 100 : 0}%,
+      #e58d83 ${products.length ? ((products.filter((p) => getStatus(p) === 'In stock').length + lowStock) / products.length) * 100 : 0}% 100%
+    )`,
+  }}
+>
+  <div className="donut-center">
+    <strong>{products.length}</strong>
+    <span>Products</span>
+  </div>
+</div>
                     </div>
 
                     <div className="legend">
@@ -1307,7 +1494,7 @@ if (!user && showSignup) {
 
 
 {activePage === 'Transactions' && (
-  <div className="panel" style={{ padding: '24px' }}>
+  <div className="panel transactions-panel" style={{ padding: '24px' }}>
     <div className="panel-heading">
       <div>
         <h2>Stock Movement History</h2>
@@ -1321,7 +1508,7 @@ if (!user && showSignup) {
       </p>
     ) : (
       <div style={{ overflowX: 'auto' }}>
-        <table style={{
+        <table className="transactions-table" style={{
           width: '100%',
           borderCollapse: 'collapse',
           color: '#1f2937',
@@ -1376,7 +1563,7 @@ if (!user && showSignup) {
           {activePage === 'Invitations' &&
             user?.role === 'admin' &&
             user?.organization?.type === 'company' && (
-              <div className="panel" style={{ padding: '24px' }}>
+              <div className="panel invitations-panel" style={{ padding: '24px' }}>
                 <div className="panel-heading">
                   <div>
                     <h2>Company Invitations</h2>
@@ -1386,50 +1573,27 @@ if (!user && showSignup) {
                   </div>
                 </div>
 
-                <form onSubmit={handleCreateInvitation}>
-                  <div style={{
-                    display: 'flex',
-                    gap: '16px',
-                    flexWrap: 'wrap',
-                    marginTop: '20px'
-                  }}>
-                    <label>
-                      Expiry (days)
-                      <input
-                        type="number"
-                        min="1"
-                        max="90"
-                        value={invitationExpiry}
-                        onChange={(event) =>
-                          setInvitationExpiry(event.target.value)
-                        }
-                        required
-                      />
-                    </label>
+<form onSubmit={handleCreateInvitation}>
+  <div style={{
+    display: 'flex',
+    gap: '16px',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    marginTop: '20px'
+  }}>
+    <p style={{ color: '#55c6a3', margin: 0 }}>
+      No expiry · Unlimited members
+    </p>
 
-                    <label>
-                      Maximum uses
-                      <input
-                        type="number"
-                        min="1"
-                        max="100"
-                        value={invitationMaxUses}
-                        onChange={(event) =>
-                          setInvitationMaxUses(event.target.value)
-                        }
-                        required
-                      />
-                    </label>
-
-                    <button
-                      type="submit"
-                      className="primary-button"
-                      disabled={invitationLoading}
-                    >
-                      {invitationLoading ? 'Please wait...' : '+ Create invitation'}
-                    </button>
-                  </div>
-                </form>
+    <button
+      type="submit"
+      className="primary-button"
+      disabled={invitationLoading}
+    >
+      {invitationLoading ? 'Please wait...' : '+ Create invitation'}
+    </button>
+  </div>
+</form>
 
                 {invitationError && (
                   <p style={{ color: '#dc2626', marginTop: '16px' }}>
@@ -1475,7 +1639,7 @@ if (!user && showSignup) {
                 )}
 
                 <div style={{ marginTop: '30px' }}>
-                  <h2 style={{ color: '#111827' }}>Invitation history</h2>
+                  <h2 style={{ color: '#ffffff' }}>Invitation history</h2>
 
                   {invitationLoading && invitations.length === 0 ? (
                     <p>Loading invitations...</p>
@@ -1483,7 +1647,7 @@ if (!user && showSignup) {
                     <p>No invitations created yet.</p>
                   ) : (
                     <div style={{ overflowX: 'auto' }}>
-                      <table style={{
+                      <table className="invitations-table" style={{
                         width: '100%',
                         borderCollapse: 'collapse',
                         marginTop: '16px',
@@ -1501,46 +1665,58 @@ if (!user && showSignup) {
                         </thead>
                         <tbody>
                           {invitations.map((invitation) => {
-                            const expired =
-                              new Date(invitation.expiresAt) < new Date();
-                            const exhausted =
-                              invitation.usedCount >= invitation.maxUses;
-
-                            const status = invitation.revoked
-                              ? 'Revoked'
-                              : expired
-                                ? 'Expired'
-                                : exhausted
-                                  ? 'Fully used'
-                                  : 'Active';
+const status = invitation.revoked ? 'Revoked' : 'Active';
 
                             return (
                               <tr key={invitation._id || invitation.id}>
                                 <td style={{ padding: '12px', color: '#111827' }}>
                                   {new Date(invitation.createdAt).toLocaleDateString()}
                                 </td>
-                                <td style={{ padding: '12px' }}>
-                                  {new Date(invitation.expiresAt).toLocaleDateString()}
-                                </td>
-                                <td style={{ padding: '12px' }}>
-                                  {invitation.usedCount} / {invitation.maxUses}
-                                </td>
+<td style={{ padding: '12px' }}>
+  Never
+</td>
+<td style={{ padding: '12px' }}>
+  {invitation.usedCount || 0} / Unlimited
+</td>
                                 <td style={{ padding: '12px' }}>{status}</td>
                                 <td style={{ padding: '12px' }}>
-                                  {status === 'Active' && (
-                                    <button
-                                      type="button"
-                                      className="secondary-button"
-                                      disabled={invitationLoading}
-                                      onClick={() =>
-                                        handleRevokeInvitation(
-                                          invitation._id || invitation.id
-                                        )
-                                      }
-                                    >
-                                      Revoke
-                                    </button>
-                                  )}
+<div style={{
+  display: 'flex',
+  gap: '8px',
+  flexWrap: 'wrap'
+}}>
+  {status === 'Active' && (
+    <button
+      type="button"
+      className="secondary-button"
+      disabled={invitationLoading}
+      onClick={() =>
+        handleRevokeInvitation(
+          invitation._id || invitation.id
+        )
+      }
+    >
+      Revoke
+    </button>
+  )}
+
+  <button
+    type="button"
+    className="secondary-button"
+    disabled={invitationLoading}
+    onClick={() =>
+      handleDeleteInvitation(
+        invitation._id || invitation.id
+      )
+    }
+    style={{
+      color: '#e58d83',
+      borderColor: '#874d4b'
+    }}
+  >
+    Delete
+  </button>
+</div>
                                 </td>
                               </tr>
                             );
@@ -1656,7 +1832,17 @@ if (!user && showSignup) {
 
             <div className="bar-track">
               <div
-                className="bar-fill"
+                className={`bar-fill ${
+  product.category === 'Electronics'
+    ? 'category-electronics'
+    : product.category === 'Home & Living'
+    ? 'category-home'
+    : product.category === 'Accessories'
+    ? 'category-accessories'
+    : product.category === 'Office Supplies'
+    ? 'category-office'
+    : 'category-other'
+}`}
                 style={{
                   height: `${Math.max(
                     4,
@@ -1719,6 +1905,165 @@ if (!user && showSignup) {
   </section>
 )}
 
+
+{activePage === 'Reports' && (
+  <section className="reports-page">
+    <div className="panel">
+      <div className="panel-heading">
+        <div>
+          <h2>Inventory report</h2>
+          <p>Current inventory position and stock valuation</p>
+        </div>
+      </div>
+
+      <div className="report-summary-grid">
+        <div className="summary-line">
+          <span>Total products</span>
+          <strong>{inventoryReport?.totalProducts ?? 0}</strong>
+        </div>
+        <div className="summary-line">
+          <span>Total stock units</span>
+          <strong>{inventoryReport?.totalStockQuantity ?? 0}</strong>
+        </div>
+        <div className="summary-line">
+          <span>Total stock value</span>
+          <strong>{formatMoney(inventoryReport?.totalStockValue ?? 0)}</strong>
+        </div>
+      </div>
+
+      <div className="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>SKU</th>
+              <th>Category</th>
+              <th>Warehouse</th>
+              <th>Quantity</th>
+              <th>Unit price</th>
+              <th>Stock value</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(inventoryReport?.products ?? []).map((product) => (
+              <tr key={product._id}>
+                <td>{product.name}</td>
+                <td>{product.sku}</td>
+                <td>{product.category}</td>
+                <td>{product.warehouse?.name ?? 'Not assigned'}</td>
+                <td>{product.quantity}</td>
+                <td>{formatMoney(product.price)}</td>
+                <td>{formatMoney(product.price * product.quantity)}</td>
+              </tr>
+            ))}
+            {!(inventoryReport?.products ?? []).length && (
+              <tr><td colSpan="7">No inventory products found.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div className="panel">
+      <div className="panel-heading">
+        <div>
+          <h2>Low-stock report</h2>
+          <p>Products at or below their minimum stock threshold (excluding zero stock)</p>
+        </div>
+        <strong>{lowStockReport?.length ?? 0} products</strong>
+      </div>
+
+      <div className="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>SKU</th>
+              <th>Warehouse</th>
+              <th>Current stock</th>
+              <th>Minimum level</th>
+              <th>Shortage</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(lowStockReport ?? []).map((product) => (
+              <tr key={product._id}>
+                <td>{product.name}</td>
+                <td>{product.sku}</td>
+                <td>{product.warehouse?.name ?? 'Not assigned'}</td>
+                <td>{product.quantity}</td>
+                <td>{product.minimumStockLevel}</td>
+                <td>{Math.max(0, product.minimumStockLevel - product.quantity)}</td>
+              </tr>
+            ))}
+            {!(lowStockReport ?? []).length && (
+              <tr><td colSpan="6">No low-stock products found.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div className="panel">
+      <div className="panel-heading">
+        <div>
+          <h2>Stock movement report</h2>
+          <p>Incoming and outgoing stock transaction history</p>
+        </div>
+      </div>
+
+      <div className="report-summary-grid">
+        <div className="summary-line">
+          <span>Total movements</span>
+          <strong>{stockMovementReport?.totalMovements ?? 0}</strong>
+        </div>
+        <div className="summary-line">
+          <span>Total stock in</span>
+          <strong>{stockMovementReport?.totalStockIn ?? 0}</strong>
+        </div>
+        <div className="summary-line">
+          <span>Total stock out</span>
+          <strong>{stockMovementReport?.totalStockOut ?? 0}</strong>
+        </div>
+      </div>
+
+      <div className="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>SKU</th>
+              <th>Movement type</th>
+              <th>Quantity</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(stockMovementReport?.movements ?? []).map((movement) => (
+              <tr key={movement._id}>
+                <td>{movement.product?.name ?? 'Deleted product'}</td>
+                <td>{movement.product?.sku ?? '—'}</td>
+                <td>{movement.type}</td>
+                <td>{movement.quantity}</td>
+                <td>
+                  {movement.createdAt
+                    ? new Date(movement.createdAt).toLocaleString()
+                    : '—'}
+                </td>
+              </tr>
+            ))}
+            {!(stockMovementReport?.movements ?? []).length && (
+              <tr><td colSpan="5">No stock movements found.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {reportsLoading && <p>Loading reports...</p>}
+    {reportsError && <p className="error-message">{reportsError}</p>}
+  </section>
+)}
 
           <footer className="footer">
             <span>© 2026 StockWise</span>
@@ -2232,9 +2577,9 @@ const authStyles = {
   },
 };
 
-function MetricCard({ label, value, detail, icon, tone }) {
+function MetricCard({ label, value, detail, icon, tone, className = "" }) {
   return (
-    <div className="metric-card">
+    <div className={`metric-card ${className}`}>
       <div className="metric-top">
         <span>{label}</span>
         <div className={`metric-icon ${tone}`}>{icon}</div>

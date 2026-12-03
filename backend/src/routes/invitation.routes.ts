@@ -7,7 +7,8 @@ import companyAdminOnly from "../middleware/companyAdminOnly";
 import {
   createInvitation,
   getInvitations,
-  revokeInvitation
+  revokeInvitation,
+  deleteInvitation
 } from "../controllers/invitation.controller";
 
 const router = Router();
@@ -25,5 +26,8 @@ router.get("/", getInvitations);
 
 // Revoke invitation
 router.patch("/:id/revoke", revokeInvitation);
+
+// Permanently delete invitation
+router.delete("/:id", deleteInvitation);
 
 export default router;

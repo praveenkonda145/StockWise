@@ -20,13 +20,14 @@ const router = Router();
 
 // Login rate limiter
 const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  limit: 5, // Maximum 5 login attempts
+  windowMs: 5 * 60 * 1000, // 5 minutes
+  limit: 5, // Allow 5 failed login attempts
+  skipSuccessfulRequests: true, // Successful logins do not count
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: {
     success: false,
-    message: "Too many login attempts. Please try again after 15 minutes."
+    message: "Too many failed login attempts. Please try again after 5 minutes."
   }
 });
 
@@ -37,6 +38,7 @@ router.post("/login", loginLimiter, loginUser);
 // Logged-in users
 router.get("/me", authMiddleware, getCurrentUser);
 router.post("/join-company", authMiddleware, joinCompany);
+
 // Company Admin member management
 router.get(
   "/members",

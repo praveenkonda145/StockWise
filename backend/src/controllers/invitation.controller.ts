@@ -1,4 +1,3 @@
-
 import { Request, Response } from "express";
 import { randomBytes, createHash } from "crypto";
 
@@ -23,33 +22,6 @@ export const createInvitation = async (
       });
     }
 
-    const { expiresInDays, maxUses } = req.body;
-
-    const days = expiresInDays ?? 7;
-    const uses = maxUses ?? 10;
-
-    if (
-      !Number.isInteger(days) ||
-      days < 1 ||
-      days > 90
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Expiry must be between 1 and 90 days"
-      });
-    }
-
-    if (
-      !Number.isInteger(uses) ||
-      uses < 1 ||
-      uses > 100
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Maximum uses must be between 1 and 100"
-      });
-    }
-
     // Generate a cryptographically secure invitation code
     const code = randomBytes(9)
       .toString("hex")
@@ -57,16 +29,12 @@ export const createInvitation = async (
 
     const codeHash = hashCode(code);
 
-    const expiresAt = new Date(
-      Date.now() + days * 24 * 60 * 60 * 1000
-    );
-
     const invitation = await Invitation.create({
       organization: req.user.organizationId,
       codeHash,
       createdBy: req.user.userId,
-      expiresAt,
-      maxUses: uses,
+      expiresAt: null,
+      maxUses: null,
       usedCount: 0,
       revoked: false
     });
@@ -74,12 +42,12 @@ export const createInvitation = async (
     // Plain code is returned only at creation
     return res.status(201).json({
       success: true,
-      message: "Invitation code created successfully",
+      message: "Unlimited invitation created successfully",
       data: {
         id: invitation._id,
         code,
-        expiresAt: invitation.expiresAt,
-        maxUses: invitation.maxUses,
+        expiresAt: null,
+        maxUses: null,
         usedCount: invitation.usedCount,
         revoked: invitation.revoked
       }
@@ -175,6 +143,46 @@ export const revokeInvitation = async (
     return res.status(500).json({
       success: false,
       message: "Failed to revoke invitation"
+    });
+  }
+};
+// DELETE INVITATION PERMANENTLY
+export const deleteInvitation = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    if (!req.user?.organizationId) {
+      return res.status(400).json({
+        success: false,
+        message: "Company workspace not found"
+      });
+    }
+
+    const { id } = req.params;
+
+    const invitation = await Invitation.findOneAndDelete({
+      _id: id,
+      organization: req.user.organizationId
+    });
+
+    if (!invitation) {
+      return res.status(404).json({
+        success: false,
+        message: "Invitation not found"
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Invitation deleted successfully"
+    });
+  } catch (error) {
+    console.error("Delete invitation error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete invitation"
     });
   }
 };

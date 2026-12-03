@@ -148,28 +148,25 @@ export const registerUser = async (
         .update(cleanCode)
         .digest("hex");
 
-      // Atomically reserve one use of the invitation
-      const invitation = await Invitation.findOneAndUpdate(
-        {
-          codeHash,
-          revoked: false,
-          expiresAt: { $gt: new Date() },
-          $expr: {
-            $lt: ["$usedCount", "$maxUses"]
-          }
-        },
-        {
-          $inc: { usedCount: 1 }
-        },
-        {
-          new: true
-        }
-      );
+// Atomically reserve one use of the invitation.
+// Invitations remain reusable until an Admin revokes them.
+const invitation = await Invitation.findOneAndUpdate(
+  {
+    codeHash,
+    revoked: false
+  },
+  {
+    $inc: { usedCount: 1 }
+  },
+  {
+    new: true
+  }
+);
 
       if (!invitation) {
         return res.status(400).json({
           success: false,
-          message: "Invalid, expired, revoked or fully used invitation code"
+          message: "Invalid or revoked invitation code"
         });
       }
 
@@ -460,28 +457,25 @@ export const joinCompany = async (
       }
     }
 
-    // Atomically reserve one invitation use.
-    const invitation = await Invitation.findOneAndUpdate(
-      {
-        codeHash,
-        revoked: false,
-        expiresAt: { $gt: new Date() },
-        $expr: {
-          $lt: ["$usedCount", "$maxUses"]
-        }
-      },
-      {
-        $inc: { usedCount: 1 }
-      },
-      {
-        new: true
-      }
-    );
+// Atomically reserve one use of the invitation.
+// Invitations remain reusable until an Admin revokes them.
+const invitation = await Invitation.findOneAndUpdate(
+  {
+    codeHash,
+    revoked: false
+  },
+  {
+    $inc: { usedCount: 1 }
+  },
+  {
+    new: true
+  }
+);
 
     if (!invitation) {
       return res.status(400).json({
         success: false,
-        message: "Invalid, expired, revoked or fully used invitation code"
+        message: "Invalid or revoked invitation code"
       });
     }
 

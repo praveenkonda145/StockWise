@@ -1,12 +1,11 @@
-
 import mongoose, { Schema } from "mongoose";
 
 export interface IInvitation {
   organization: mongoose.Types.ObjectId;
   codeHash: string;
   createdBy: mongoose.Types.ObjectId;
-  expiresAt: Date;
-  maxUses: number;
+  expiresAt?: Date | null;
+  maxUses?: number | null;
   usedCount: number;
   revoked: boolean;
   createdAt?: Date;
@@ -34,18 +33,19 @@ const invitationSchema = new Schema<IInvitation>(
       required: true
     },
 
+    // No expiry for invitations
     expiresAt: {
       type: Date,
-      required: true
+      default: null
     },
 
+    // No maximum usage limit
     maxUses: {
       type: Number,
-      required: true,
-      min: 1,
-      default: 10
+      default: null
     },
 
+    // Keep tracking how many people successfully use this invitation
     usedCount: {
       type: Number,
       min: 0,

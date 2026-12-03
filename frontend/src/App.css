@@ -1170,7 +1170,8 @@ tbody tr:hover {
   width: 100%;
   min-height: 4px;
   border-radius: 7px 7px 3px 3px;
-  background: linear-gradient(180deg, #8ec39a, #42805a);
+  background: linear-gradient(180deg, #f6d58a 0%, #d99b3d 55%, #a96c24 100%);
+  box-shadow: 0 0 12px #d99b3d55;
 }
 
 .bar-column span {
@@ -1500,4 +1501,1491 @@ tbody tr:hover {
 
 .profile {
   flex-shrink: 0;
+}
+
+
+/* =========================================
+   STOCKWISE DARK CHARCOAL + AMBER THEME
+   ========================================= */
+
+:root {
+  color-scheme: dark;
+  --background: #101114;
+  --surface: #191a1f;
+  --surface-raised: #202127;
+  --surface-hover: #282930;
+  --border: #303139;
+  --text: #e8e5dc;
+  --muted: #99999f;
+  --amber: #e7ad4b;
+  --amber-light: #f3c875;
+  --shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+}
+
+body,
+.app-shell {
+  background: var(--background);
+  color: var(--text);
+}
+
+.app-shell {
+  width: 100%;
+  min-height: 100vh;
+}
+
+/* Sidebar */
+
+.sidebar {
+  background: #17181c;
+  border-right: 1px solid #2b2c32;
+  color: #eee9df;
+}
+
+.brand-mark {
+  background: linear-gradient(145deg, #f2c46c, #bd812c);
+  color: #17130c;
+  box-shadow: 0 4px 18px #e7ad4b30;
+}
+
+.brand-name {
+  color: #f4f0e7;
+}
+
+.brand-name span {
+  color: var(--amber);
+}
+
+.brand-caption,
+.workspace-label,
+.nav-label {
+  color: #85858c;
+}
+
+.workspace-card {
+  background: #202127;
+  border-color: #34353d;
+}
+
+.workspace-avatar {
+  background: #44351f;
+  color: #f3c875;
+}
+
+.workspace-info strong,
+.profile-info strong {
+  color: #eee9df;
+}
+
+.workspace-info span,
+.profile-info span {
+  color: #99999f;
+}
+
+.workspace-chevron {
+  color: #aaa6a0;
+}
+
+.nav-item {
+  color: #aaa9ae;
+}
+
+.nav-item:hover {
+  background: #292a30;
+  color: #fff;
+}
+
+.nav-item.active {
+  color: #f4c875;
+  background: linear-gradient(100deg, #49371e, #33291d);
+  box-shadow: inset 3px 0 #e7ad4b;
+}
+
+.nav-count {
+  background: #3b3327;
+  color: #f3c875;
+}
+
+.help-card {
+  background: #24231f;
+  border-color: #4b3a24;
+}
+
+.help-card strong {
+  color: #f0e8d9;
+}
+
+.help-card p {
+  color: #aaa39a;
+}
+
+.help-card button {
+  color: #f0bd62;
+}
+
+.profile {
+  border-top-color: #303139;
+}
+
+.profile-avatar,
+.topbar-avatar {
+  background: #40321e;
+  color: #f3c875;
+}
+
+.logout-button {
+  background: #30251b;
+  border-color: #5b4427;
+  color: #efbd68;
+}
+
+.logout-button:hover {
+  background: #49351e;
+}
+
+/* Main area and top navigation */
+
+.main-area {
+  min-width: 0;
+  flex: 1;
+  background: #101114;
+}
+
+.topbar {
+  background: #15161a;
+  border-bottom: 1px solid #2c2d34;
+}
+
+.breadcrumb {
+  color: #929198;
+}
+
+.breadcrumb span {
+  color: #5c5b62;
+}
+
+.breadcrumb strong {
+  color: #f0bd62;
+}
+
+.system-status {
+  color: #a4a29b;
+}
+
+.status-dot {
+  background: #d9aa56;
+  box-shadow: 0 0 0 4px #d9aa5620;
+}
+
+.icon-button {
+  background: #202127;
+  border-color: #383941;
+  color: #e4d8c3;
+}
+
+.icon-button i {
+  border-color: #202127;
+  background: #e7ad4b;
+}
+
+/* Page heading */
+
+.page-content {
+  width: 100%;
+  max-width: none;
+  padding: 32px clamp(20px, 3vw, 48px) 28px;
+}
+
+.eyebrow {
+  color: #c49b58;
+}
+
+.page-heading h1 {
+  color: #f1eee7;
+}
+
+.heading-period {
+  color: var(--amber);
+}
+
+.page-heading p {
+  color: #99999f;
+}
+
+/* Buttons */
+
+.primary-button {
+  background: #d99c3d;
+  border-color: #d99c3d;
+  color: #17130c;
+  box-shadow: 0 3px 12px #d99c3d20;
+}
+
+.primary-button:hover {
+  background: #edb957;
+  border-color: #edb957;
+  box-shadow: 0 6px 18px #d99c3d30;
+}
+
+.secondary-button {
+  background: #202127;
+  border-color: #393a42;
+  color: #ddd6c9;
+}
+
+.secondary-button:hover {
+  background: #2a2b32;
+  border-color: #6a5738;
+  color: #f3c875;
+}
+
+/* Metric cards */
+
+.metric-card {
+  background: #191a1f;
+  border-color: #303139;
+  box-shadow: var(--shadow);
+}
+
+.metric-card:hover {
+  box-shadow: 0 12px 30px #00000040;
+}
+
+.metric-card:nth-child(1),
+.metric-card:nth-child(2),
+.metric-card:nth-child(3),
+.metric-card:nth-child(4) {
+  border-top: 2px solid #b98a43;
+}
+
+.metric-top {
+  color: #aaa8a1;
+}
+
+.metric-icon.violet,
+.metric-icon.green,
+.metric-icon.blue,
+.metric-icon.amber {
+  background: #332b20;
+  color: #efbd68;
+}
+
+.metric-value {
+  color: #f2eee5;
+}
+
+.metric-detail {
+  color: #929198;
+}
+
+/* Panels and charts */
+
+.panel {
+  background: #191a1f;
+  border-color: #303139;
+  box-shadow: var(--shadow);
+}
+
+.panel-heading h2,
+.inventory-heading h2 {
+  color: #eee9df;
+}
+
+.panel-heading p,
+.inventory-heading p {
+  color: #99999f;
+}
+
+.period-select,
+select {
+  background: #222329;
+  border-color: #393a42;
+  color: #ddd6c9;
+}
+
+.donut-chart {
+  background: conic-gradient(
+    #d9a34b 0% 65%,
+    #8b744e 65% 83%,
+    #76524b 83% 100%
+  );
+}
+
+/* Tables */
+
+table {
+  color: #e5e1d8;
+}
+
+th {
+  background: #202127;
+  color: #aaa7a0;
+}
+
+td {
+  color: #d8d4cb;
+  border-color: #303139;
+}
+
+tr {
+  border-color: #303139;
+}
+
+tbody tr:hover {
+  background: #222329;
+}
+
+.table-toolbar,
+.table-bottom {
+  color: #aaa7a0;
+}
+
+.search-box,
+input,
+textarea {
+  background: #202127;
+  border-color: #393a42;
+  color: #eee9df;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #77777f;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: #bd8d42;
+  box-shadow: 0 0 0 3px #d99c3d20;
+}
+
+/* Status labels */
+
+.status-badge,
+.stock-status,
+.demo-tag {
+  background: #332b20;
+  color: #efbd68;
+}
+
+/* Modals */
+
+.modal,
+.modal-content {
+  background: #1b1c21;
+  border-color: #393a42;
+  color: #eee9df;
+}
+
+.modal h2,
+.modal h3 {
+  color: #f1eee7;
+}
+
+.modal p,
+.modal label {
+  color: #aaa7a0;
+}
+
+/* General text and remaining surfaces */
+
+.page-content h2,
+.page-content h3 {
+  color: #eee9df;
+}
+
+.page-content p {
+  color: inherit;
+}
+
+hr {
+  border-color: #303139;
+}
+
+a {
+  color: #efbd68;
+}
+
+/* Responsive layout refinements */
+
+@media (max-width: 760px) {
+  .sidebar {
+    background: #17181c;
+  }
+
+  .page-content {
+    padding: 24px 16px;
+  }
+
+  .topbar {
+    padding: 0 16px;
+  }
+}
+
+@media (max-width: 500px) {
+  .metric-card {
+    background: #191a1f;
+  }
+}
+
+/* =========================================
+   STOCKWISE — PREMIUM AMBER GLOW EFFECTS
+   ========================================= */
+
+/* Ambient lighting behind the dashboard */
+.app-shell {
+  background:
+    radial-gradient(ellipse at 78% 12%, rgba(190, 126, 39, 0.13), transparent 35%),
+    radial-gradient(ellipse at 25% 85%, rgba(135, 91, 35, 0.08), transparent 38%),
+    #101114;
+}
+
+.main-area {
+  background:
+    radial-gradient(ellipse at 75% 5%, rgba(231, 173, 75, 0.075), transparent 36%),
+    #101114;
+}
+
+/* Richer illuminated sidebar selection */
+.nav-item.active {
+  background: linear-gradient(100deg, #49371e, #292219);
+  box-shadow:
+    inset 3px 0 #f2bd60,
+    0 0 12px rgba(231, 173, 75, 0.12),
+    inset 0 0 18px rgba(231, 173, 75, 0.07);
+  text-shadow: 0 0 12px rgba(243, 200, 117, 0.25);
+}
+
+/* Glowing brand icon */
+.brand-mark {
+  box-shadow:
+    0 0 12px rgba(231, 173, 75, 0.35),
+    0 0 30px rgba(231, 173, 75, 0.15);
+}
+
+/* Metric cards — soft golden illumination */
+.metric-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(145deg, #202127, #17181d);
+  border: 1px solid #39353a;
+  box-shadow:
+    0 8px 28px rgba(0, 0, 0, 0.28),
+    0 0 18px rgba(205, 145, 58, 0.055);
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.metric-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 12%;
+  width: 76%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #f2bd60, transparent);
+  box-shadow: 0 0 12px rgba(242, 189, 96, 0.7);
+}
+
+.metric-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(231, 173, 75, 0.55);
+  box-shadow:
+    0 12px 35px rgba(0, 0, 0, 0.4),
+    0 0 24px rgba(231, 173, 75, 0.14);
+}
+
+/* Glowing metric icons */
+.metric-icon.violet,
+.metric-icon.green,
+.metric-icon.blue,
+.metric-icon.amber {
+  background: linear-gradient(145deg, #49371f, #30251a);
+  color: #ffd17b;
+  box-shadow:
+    0 0 12px rgba(231, 173, 75, 0.16),
+    inset 0 0 10px rgba(231, 173, 75, 0.08);
+}
+
+/* Dashboard panels */
+.panel {
+  background: linear-gradient(145deg, #1d1e24, #17181d);
+  border-color: #34343b;
+  box-shadow:
+    0 8px 28px rgba(0, 0, 0, 0.25),
+    0 0 18px rgba(231, 173, 75, 0.035);
+}
+
+/* Gold primary buttons */
+.primary-button {
+  background: linear-gradient(135deg, #f0bd62, #c88a32);
+  border-color: #e5ad50;
+  color: #17130c;
+  box-shadow:
+    0 3px 12px rgba(217, 156, 61, 0.25),
+    0 0 18px rgba(217, 156, 61, 0.12);
+  transition: all 0.2s ease;
+}
+
+.primary-button:hover {
+  background: linear-gradient(135deg, #ffcf7b, #dfa344);
+  box-shadow:
+    0 5px 20px rgba(217, 156, 61, 0.4),
+    0 0 28px rgba(217, 156, 61, 0.2);
+  transform: translateY(-2px);
+}
+
+/* Chart illumination */
+.donut-chart {
+  box-shadow:
+    0 0 18px rgba(217, 163, 75, 0.2),
+    0 0 42px rgba(217, 163, 75, 0.09);
+}
+
+/* Table hover lighting */
+tbody tr:hover {
+  background: linear-gradient(90deg, rgba(231, 173, 75, 0.09), rgba(231, 173, 75, 0.015));
+}
+
+/* Smooth interactions */
+button,
+.metric-card,
+.panel,
+.nav-item {
+  transition-duration: 0.2s;
+}
+
+/* =========================================
+   STOCKWISE — DARK DASHBOARD FINISH
+   ========================================= */
+
+/* Donut chart centre */
+.donut-chart::before {
+  background: #202127;
+  box-shadow:
+    inset 0 0 16px rgba(231, 173, 75, 0.07),
+    0 0 12px rgba(0, 0, 0, 0.25);
+}
+
+.donut-center strong {
+  color: #f5d18e;
+  text-shadow: 0 0 14px rgba(231, 173, 75, 0.2);
+}
+
+.donut-center span {
+  color: #aaa8a1;
+}
+
+/* Chart legend */
+.legend-row {
+  color: #aaa8a1;
+}
+
+.legend-row strong {
+  color: #f0d09a;
+}
+
+.legend-dot.green {
+  background: #d5ad6a;
+  box-shadow: 0 0 8px rgba(213, 173, 106, 0.45);
+}
+
+.legend-dot.amber {
+  background: #f0bd62;
+  box-shadow: 0 0 8px rgba(240, 189, 98, 0.4);
+}
+
+.legend-dot.red {
+  background: #d7796e;
+  box-shadow: 0 0 8px rgba(215, 121, 110, 0.35);
+}
+
+/* Chart footnote */
+.panel-footnote {
+  border-top-color: #38353a;
+  color: #aaa8a1;
+}
+
+.footnote-dot {
+  background: #d9a34b;
+  box-shadow: 0 0 8px rgba(217, 163, 75, 0.5);
+}
+
+/* Attention panel */
+.attention-panel {
+  background: linear-gradient(145deg, #202127, #18191e);
+  border-color: #39363a;
+  box-shadow:
+    0 8px 28px rgba(0, 0, 0, 0.28),
+    0 0 22px rgba(231, 173, 75, 0.055);
+}
+
+.attention-count {
+  color: #17130c;
+  background: linear-gradient(135deg, #f5cd80, #d99c3d);
+  box-shadow: 0 0 15px rgba(231, 173, 75, 0.2);
+}
+
+/* Product thumbnails */
+.product-icon {
+  background: linear-gradient(145deg, #393027, #272329);
+  color: #f0bd62;
+  border: 1px solid #51402a;
+  box-shadow: 0 0 12px rgba(231, 173, 75, 0.08);
+}
+
+/* Attention product details */
+.attention-item {
+  border-bottom-color: #38353a;
+}
+
+.attention-product strong {
+  color: #eee6d8;
+}
+
+.attention-product span {
+  color: #99999f;
+}
+
+.attention-qty strong {
+  color: #f0d09a;
+}
+
+.attention-qty span {
+  color: #99999f;
+}
+
+/* Status labels */
+.status-badge.success {
+  background: #302b21;
+  color: #d7bd8b;
+}
+
+.status-badge.warning {
+  background: #44351f;
+  color: #f3c875;
+  box-shadow: 0 0 10px rgba(231, 173, 75, 0.1);
+}
+
+.status-badge.danger {
+  background: #402724;
+  color: #ed9a8d;
+}
+
+/* Links */
+.text-link {
+  color: #e8b65f;
+}
+
+.text-link:hover {
+  color: #ffda91;
+  text-shadow: 0 0 12px rgba(231, 173, 75, 0.25);
+}
+
+/* ==========================================
+   STOCKWISE PREMIUM AMBER GLOW FINISH
+   ========================================== */
+
+:root {
+  --background: #101114;
+  --surface: #191a1f;
+  --surface-raised: #202127;
+  --border: #34343b;
+  --text: #eee9df;
+  --muted: #99999f;
+  --amber: #e7ad4b;
+  --amber-light: #f5c875;
+}
+
+/* Main dashboard */
+body,
+#root,
+.app-shell,
+.main-area {
+  background: #101114 !important;
+  color: #eee9df !important;
+}
+
+/* Sidebar */
+.sidebar {
+  background: #17181c !important;
+  border-right: 1px solid #303139 !important;
+}
+
+.brand-mark {
+  background: linear-gradient(145deg, #ffcf72, #bd812c) !important;
+  color: #17130c !important;
+  box-shadow: 0 0 24px #e7ad4b55 !important;
+}
+
+/* Active navigation */
+.nav-item.active {
+  background: linear-gradient(110deg, #49371e, #30251a) !important;
+  color: #ffd078 !important;
+  box-shadow:
+    inset 3px 0 #ffc45e,
+    0 0 18px #d99c3d20 !important;
+}
+
+/* Dashboard metric cards */
+.metric-card {
+  background: linear-gradient(145deg, #202127, #17181d) !important;
+  border: 1px solid #383840 !important;
+  border-top: 2px solid #bd8d42 !important;
+  box-shadow:
+    0 8px 28px #00000040,
+    inset 0 1px 0 #ffffff08 !important;
+  transition: all .25s ease !important;
+}
+
+.metric-card:hover {
+  transform: translateY(-4px) !important;
+  border-color: #9b743b !important;
+  box-shadow:
+    0 12px 30px #00000060,
+    0 0 20px #e7ad4b25 !important;
+}
+
+.metric-value {
+  color: #f4f0e8 !important;
+}
+
+.metric-top,
+.metric-detail {
+  color: #aaa7a0 !important;
+}
+
+/* Golden metric icons */
+.metric-icon.violet,
+.metric-icon.green,
+.metric-icon.blue,
+.metric-icon.amber {
+  background: #40301b !important;
+  color: #f5c875 !important;
+  box-shadow: 0 0 18px #e7ad4b25 !important;
+}
+
+/* Panels */
+.panel {
+  background: linear-gradient(145deg, #202127, #18191e) !important;
+  border: 1px solid #373840 !important;
+  box-shadow: 0 8px 28px #00000035 !important;
+}
+
+.panel-heading h2,
+.inventory-heading h2,
+.page-heading h1 {
+  color: #f4f0e8 !important;
+}
+
+.panel-heading p,
+.inventory-heading p,
+.page-heading p {
+  color: #aaa7a0 !important;
+}
+
+/* Attention panel - remove white background */
+.attention-panel {
+  background: linear-gradient(145deg, #202127, #18191e) !important;
+}
+
+/* Donut chart */
+.donut-chart {
+  background: conic-gradient(
+    #e7ad4b 0% 65%,
+    #927342 65% 83%,
+    #80534c 83% 100%
+  ) !important;
+  box-shadow: 0 0 25px #e7ad4b30 !important;
+}
+
+.donut-chart::before {
+  background: #202127 !important;
+}
+
+.donut-center strong {
+  color: #ffd078 !important;
+}
+
+.donut-center span {
+  color: #aaa7a0 !important;
+}
+
+/* Chart legend */
+.legend-row {
+  color: #b0adb0 !important;
+}
+
+.legend-row strong {
+  color: #f1d09a !important;
+}
+
+/* Attention products */
+.attention-product strong,
+.attention-qty strong {
+  color: #f1eee7 !important;
+}
+
+.attention-product span,
+.attention-qty span {
+  color: #99999f !important;
+}
+
+.attention-item {
+  border-bottom-color: #373840 !important;
+}
+
+.product-icon {
+  background: #332a1d !important;
+  border: 1px solid #594326 !important;
+}
+
+/* Attention count */
+.attention-count {
+  background: linear-gradient(145deg, #ffd078, #d99c3d) !important;
+  color: #21180d !important;
+  box-shadow: 0 0 18px #e7ad4b45 !important;
+}
+
+/* Status indicators */
+.status-badge.success,
+.status-badge.warning,
+.status-badge.danger,
+.stock-status,
+.demo-tag {
+  background: #39301f !important;
+  color: #f3c875 !important;
+}
+
+/* Buttons */
+.primary-button {
+  background: linear-gradient(145deg, #f4c46b, #d39432) !important;
+  border: 1px solid #e8b45a !important;
+  color: #19140d !important;
+  box-shadow: 0 0 20px #e7ad4b35 !important;
+}
+
+.primary-button:hover {
+  background: linear-gradient(145deg, #ffda88, #e5a83e) !important;
+  box-shadow: 0 0 28px #e7ad4b60 !important;
+  transform: translateY(-2px);
+}
+
+.secondary-button {
+  background: #222329 !important;
+  border-color: #414149 !important;
+  color: #eee9df !important;
+}
+
+/* Tables */
+th {
+  background: #222329 !important;
+  color: #e7c58e !important;
+}
+
+td {
+  color: #ded9d0 !important;
+  border-color: #373840 !important;
+}
+
+tbody tr:hover {
+  background: #282930 !important;
+}
+
+/* Inputs and dropdowns */
+input,
+textarea,
+select,
+.period-select,
+.search-box {
+  background: #202127 !important;
+  color: #eee9df !important;
+  border-color: #414149 !important;
+}
+
+/* Links */
+.text-link {
+  color: #f0b956 !important;
+}
+
+.text-link:hover {
+  color: #ffda88 !important;
+}
+
+/* Topbar */
+.topbar {
+  background: #15161a !important;
+  border-bottom-color: #34343b !important;
+}
+
+/* Golden page highlights */
+.eyebrow,
+.heading-period {
+  color: #e7ad4b !important;
+}
+
+/* Responsive */
+@media (max-width: 760px) {
+  .sidebar {
+    background: #17181c !important;
+  }
+
+  .metric-card,
+  .panel {
+    background: #191a1f !important;
+  }
+}
+
+/* ==========================================
+   STOCKWISE BRAND + TABLE READABILITY
+   ========================================== */
+
+/* Larger StockWise brand name */
+.brand-name {
+  font-size: 27px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.4px !important;
+  color: #f5e6c9 !important;
+  text-shadow: 0 0 14px #e7ad4b35;
+}
+
+.brand-name span {
+  color: #f5bd5b !important;
+}
+
+/* Inventory product names */
+.inventory-table td:first-child,
+.inventory-table td:first-child strong,
+.attention-product strong {
+  color: #f2c879 !important;
+}
+
+/* Quantity values */
+.inventory-table td strong,
+.transaction-quantity,
+.attention-qty strong {
+  color: #e8bd79 !important;
+  font-weight: 700 !important;
+}
+
+/* Date and time values in transaction tables */
+.transaction-table td:last-child,
+.transaction-table td:last-child span {
+  color: #c5bba9 !important;
+}
+
+/* General table readability */
+table td {
+  color: #d6c9b5 !important;
+}
+
+/* Table headings */
+table th {
+  color: #f0c77e !important;
+  font-weight: 700 !important;
+}
+/* ==========================================
+
+/* ==========================================
+   STOCKWISE PREMIUM TABLE DESIGN
+   ========================================== */
+
+/* Table structure */
+.transactions-panel table,
+.invitations-panel table {
+  width: 100%;
+  background: #202127 !important;
+  border-collapse: separate !important;
+  border-spacing: 0;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+/* Column headings */
+.transactions-panel thead th,
+.invitations-panel thead th {
+  background: #292a30 !important;
+  color: #edc477 !important;
+  padding: 15px !important;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  border-bottom: 1px solid #414149 !important;
+}
+
+/* Normal table cells */
+.transactions-panel tbody td,
+.invitations-panel tbody td {
+  background: #202127 !important;
+  color: #d2d5df !important;
+  padding: 15px !important;
+  border-bottom: 1px solid #34353d !important;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+/* Transaction product names */
+.transactions-panel tbody td:first-child {
+  color: #c7d7e8 !important;
+  font-weight: 600;
+}
+
+/* Transaction movement type: preserve green/red inline colours */
+.transactions-panel tbody td:nth-child(2) span {
+  font-weight: 700 !important;
+}
+
+/* Transaction quantity */
+.transactions-panel tbody td:nth-child(3) {
+  color: #8fd3c1 !important;
+  font-weight: 700;
+}
+
+/* Transaction date */
+.transactions-panel tbody td:nth-child(4) {
+  color: #b8b4cf !important;
+  font-size: 12px;
+}
+
+/* Invitation created and expiry dates */
+.invitations-panel tbody td:nth-child(1),
+.invitations-panel tbody td:nth-child(2) {
+  color: #c7d7e8 !important;
+}
+
+/* Invitation usage count */
+.invitations-panel tbody td:nth-child(3) {
+  color: #8fd3c1 !important;
+  font-weight: 700;
+}
+
+/* Invitation status */
+.invitations-panel tbody td:nth-child(4) {
+  color: #efc779 !important;
+  font-weight: 600;
+}
+
+/* Invitation action */
+.invitations-panel tbody td:nth-child(5) {
+  color: #d2d5df !important;
+}
+
+/* Smooth amber row hover */
+.transactions-panel tbody tr:hover td,
+.invitations-panel tbody tr:hover td {
+  background: #30323a !important;
+  border-bottom-color: #98743f !important;
+}
+
+/* Subtle left-side amber highlight */
+.transactions-panel tbody tr:hover td:first-child,
+.invitations-panel tbody tr:hover td:first-child {
+  box-shadow: inset 3px 0 #e7ad4b;
+}
+
+/* Invitation panel appearance */
+.invitations-panel {
+  background: linear-gradient(145deg, #202127, #18191e) !important;
+  border: 1px solid #393940 !important;
+  border-top: 2px solid #bd8d42 !important;
+  box-shadow: 0 8px 28px #00000040 !important;
+}
+
+/* Invitation headings */
+.invitations-panel h2 {
+  color: #f4f0e8 !important;
+}
+
+/* Invitation descriptions */
+.invitations-panel p {
+  color: #aaa7a0 !important;
+}
+
+/* Invitation revoke button */
+.invitations-panel td button {
+  transition: all 0.2s ease;
+}
+
+.invitations-panel td button:hover {
+  filter: brightness(1.2);
+  transform: translateY(-1px);
+}
+/* Inventory product names and warehouse names */
+.table-product strong {
+  color: #c7d7e8 !important;
+  font-weight: 600 !important;
+}
+/* ==========================================
+   STOCKWISE - MULTICOLOUR METRIC CARDS
+   ========================================== */
+
+.metric-card:nth-child(1) {
+  border-top-color: #a995e8 !important;
+}
+
+.metric-card:nth-child(2) {
+  border-top-color: #55c6a3 !important;
+}
+
+.metric-card:nth-child(3) {
+  border-top-color: #70b7e8 !important;
+}
+
+.metric-card:nth-child(4) {
+  border-top-color: #e9b85f !important;
+}
+/* STOCKWISE - MATCH METRIC CARD GLOW TO ACCENT COLOURS */
+
+.metric-card:nth-child(1) {
+  border-top-color: #a995e8 !important;
+  box-shadow: 0 8px 28px #00000035, 0 0 16px #a995e822 !important;
+}
+
+.metric-card:nth-child(2) {
+  border-top-color: #55c6a3 !important;
+  box-shadow: 0 8px 28px #00000035, 0 0 16px #55c6a322 !important;
+}
+
+.metric-card:nth-child(3) {
+  border-top-color: #70b7e8 !important;
+  box-shadow: 0 8px 28px #00000035, 0 0 16px #70b7e822 !important;
+}
+
+.metric-card:nth-child(4) {
+  border-top-color: #e9b85f !important;
+  box-shadow: 0 8px 28px #00000035, 0 0 16px #e9b85f22 !important;
+}
+/* STOCKWISE - CLEAN SINGLE-COLOR CARD GLOW */
+
+.metric-card:nth-child(1) {
+  box-shadow: 0 8px 28px #00000035, 0 0 14px #a995e833 !important;
+}
+
+.metric-card:nth-child(2) {
+  box-shadow: 0 8px 28px #00000035, 0 0 14px #55c6a333 !important;
+}
+
+.metric-card:nth-child(3) {
+  box-shadow: 0 8px 28px #00000035, 0 0 14px #70b7e833 !important;
+}
+
+.metric-card:nth-child(4) {
+  box-shadow: 0 8px 28px #00000035, 0 0 14px #e9b85f33 !important;
+}
+/* STOCKWISE - INDIVIDUAL METRIC CARD TOP GLOWS */
+
+.metric-card:nth-child(1)::before {
+  background: linear-gradient(90deg, transparent, #a995e8, transparent) !important;
+  box-shadow: 0 0 12px #a995e8b3 !important;
+}
+
+.metric-card:nth-child(2)::before {
+  background: linear-gradient(90deg, transparent, #55c6a3, transparent) !important;
+  box-shadow: 0 0 12px #55c6a3b3 !important;
+}
+
+.metric-card:nth-child(3)::before {
+  background: linear-gradient(90deg, transparent, #70b7e8, transparent) !important;
+  box-shadow: 0 0 12px #70b7e8b3 !important;
+}
+
+.metric-card:nth-child(4)::before {
+  background: linear-gradient(90deg, transparent, #e9b85f, transparent) !important;
+  box-shadow: 0 0 12px #e9b85fb3 !important;
+}
+
+/* STOCKWISE - MULTICOLOUR STOCK DISTRIBUTION CHART */
+
+.bar-track {
+  background: #30323a !important;
+}
+
+.bar-column:nth-child(4n + 1) .bar-fill {
+  background: linear-gradient(180deg, #b9a8f0, #7661bd) !important;
+  box-shadow: 0 0 12px #a995e855 !important;
+}
+
+.bar-column:nth-child(4n + 2) .bar-fill {
+  background: linear-gradient(180deg, #8acbf0, #367eae) !important;
+  box-shadow: 0 0 12px #70b7e855 !important;
+}
+
+.bar-column:nth-child(4n + 3) .bar-fill {
+  background: linear-gradient(180deg, #83dfc0, #27866c) !important;
+  box-shadow: 0 0 12px #55c6a355 !important;
+}
+
+.bar-column:nth-child(4n + 4) .bar-fill {
+  background: linear-gradient(180deg, #f5d58a, #a96c24) !important;
+  box-shadow: 0 0 12px #e9b85f55 !important;
+}
+
+/* STOCKWISE - FIXED CATEGORY COLORS */
+
+.bar-fill.category-electronics {
+  background: linear-gradient(180deg, #8acbf0, #367eae) !important;
+  box-shadow: 0 0 12px #70b7e855 !important;
+}
+
+.bar-fill.category-home {
+  background: linear-gradient(180deg, #b9a8f0, #7661bd) !important;
+  box-shadow: 0 0 12px #a995e855 !important;
+}
+
+.bar-fill.category-accessories {
+  background: linear-gradient(180deg, #83dfc0, #27866c) !important;
+  box-shadow: 0 0 12px #55c6a355 !important;
+}
+
+.bar-fill.category-office {
+  background: linear-gradient(180deg, #f5d58a, #a96c24) !important;
+  box-shadow: 0 0 12px #e9b85f55 !important;
+}
+
+.bar-fill.category-other {
+  background: linear-gradient(180deg, #e99bba, #a84f78) !important;
+  box-shadow: 0 0 12px #e99bba55 !important;
+}
+
+/* STOCKWISE - INVENTORY SUMMARY COLORS */
+
+.analytics-card .summary-line:nth-of-type(1) strong {
+  color: #e9b85f !important;
+  text-shadow: 0 0 10px #e9b85f30;
+}
+
+.analytics-card .summary-line:nth-of-type(2) strong {
+  color: #70b7e8 !important;
+  text-shadow: 0 0 10px #70b7e830;
+}
+
+.analytics-card .summary-line:nth-of-type(3) strong {
+  color: #a995e8 !important;
+  text-shadow: 0 0 10px #a995e830;
+}
+
+.analytics-card .summary-line:nth-of-type(4) strong {
+  color: #e58d83 !important;
+  text-shadow: 0 0 10px #e58d8330;
+}
+
+/* STOCKWISE - STOCK HEALTH DONUT COLORS */
+
+.donut-chart {
+  background: conic-gradient(
+    #55c6a3 0% 65%,
+    #e9b85f 65% 83%,
+    #e58d83 83% 100%
+  ) !important;
+
+  box-shadow:
+    0 0 18px #55c6a320,
+    0 0 35px #00000020 !important;
+}
+
+.legend-dot.green {
+  background: #55c6a3 !important;
+  box-shadow: 0 0 8px #55c6a355 !important;
+}
+
+.legend-dot.amber {
+  background: #e9b85f !important;
+  box-shadow: 0 0 8px #e9b85f55 !important;
+}
+
+.legend-dot.red {
+  background: #e58d83 !important;
+  box-shadow: 0 0 8px #e58d8355 !important;
+}
+
+/* STOCKWISE - ATTENTION NEEDED COLOR SYSTEM */
+
+/* Product names */
+.attention-product strong {
+  color: #70b7e8 !important;
+  text-shadow: 0 0 8px #70b7e820;
+}
+
+/* Low stock badge */
+.status-badge.warning {
+  background: #3b3020 !important;
+  color: #e9b85f !important;
+  border: 1px solid #8d6a32 !important;
+  box-shadow: 0 0 10px #e9b85f20 !important;
+}
+
+/* Out of stock badge */
+.status-badge.danger {
+  background: #3b2528 !important;
+  color: #e58d83 !important;
+  border: 1px solid #874d4b !important;
+  box-shadow: 0 0 10px #e58d8320 !important;
+}
+
+/* Quantity values */
+.attention-qty strong {
+  color: #55c6a3 !important;
+  font-weight: 800 !important;
+}
+
+/* SKU text */
+.attention-product span {
+  color: #999eaa !important;
+}
+/* STOCKWISE - NEED ATTENTION METRIC */
+
+.attention-metric .metric-top > span {
+  color: #e9b85f !important;
+}
+
+.attention-metric .metric-icon {
+  background: linear-gradient(145deg, #49371f, #30251a) !important;
+  color: #ffd17b !important;
+  box-shadow: 0 0 14px #e9b85f40 !important;
+}
+
+.attention-metric .metric-value {
+  color: #e58d83 !important;
+  text-shadow: 0 0 12px #e58d8335;
+}
+
+.attention-metric .metric-detail {
+  color: #aaa7a0 !important;
+}
+/* NEED ATTENTION - INDIVIDUAL STATUS COLORS */
+
+.attention-metric .attention-low {
+  color: #e9b85f !important;
+  font-weight: 700;
+  text-shadow: 0 0 8px #e9b85f35;
+}
+
+.attention-metric .attention-out {
+  color: #e58d83 !important;
+  font-weight: 700;
+  text-shadow: 0 0 8px #e58d8335;
+}
+/* REPORTS PAGE - CLEAR SUMMARY VALUES */
+.reports-page .summary-line strong {
+  color: #F5D58A !important;
+  font-size: 16px !important;
+  font-weight: 800 !important;
+  text-shadow: 0 0 10px #E9B85F35;
+}
+/* NOTIFICATION DROPDOWN */
+.notification-wrapper {
+  position: relative;
+}
+
+.notification-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 20px;
+  background: #E58D83;
+  color: #171717;
+  font-size: 10px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.notification-dropdown {
+  position: absolute;
+  top: calc(100% + 14px);
+  right: 0;
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  max-height: 430px;
+  overflow: hidden;
+  background: #202020;
+  border: 1px solid #383838;
+  border-radius: 14px;
+  box-shadow: 0 16px 45px #0009;
+  z-index: 1000;
+}
+
+.notification-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px;
+  border-bottom: 1px solid #383838;
+  color: #F3F0E9;
+}
+
+.notification-header button {
+  border: none;
+  background: transparent;
+  color: #E9B85F;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.notification-list {
+  max-height: 350px;
+  overflow-y: auto;
+}
+
+.notification-item {
+  display: block;
+  width: 100%;
+  padding: 14px 16px;
+  text-align: left;
+  border: none;
+  border-bottom: 1px solid #343434;
+  background: transparent;
+  color: #F3F0E9;
+  cursor: pointer;
+}
+
+.notification-item:hover {
+  background: #2B2B2B;
+}
+
+.notification-item.unread {
+  background: #29271F;
+}
+
+.notification-item-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.notification-item-top strong {
+  color: #E9B85F;
+  font-size: 13px;
+}
+
+.notification-unread-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #E9B85F;
+}
+
+.notification-item p {
+  margin: 7px 0;
+  color: #D2D0C9;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.notification-item small {
+  color: #929292;
+  font-size: 10px;
+}
+
+.notification-empty {
+  padding: 28px 16px;
+  text-align: center;
+  color: #A5A5A5;
+  font-size: 13px;
 }

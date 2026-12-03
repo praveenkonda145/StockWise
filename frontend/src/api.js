@@ -110,6 +110,15 @@ export async function getDashboardStats() {
 export async function getInventoryReport() {
   return apiRequest('/reports/inventory');
 }
+// Get low-stock report
+export async function getLowStockReport() {
+  return apiRequest('/reports/low-stock');
+}
+
+// Get stock movement report
+export async function getStockMovementReport() {
+  return apiRequest('/reports/stock-movements');
+}
 
 // Get all warehouses
 export async function getWarehouses() {
@@ -145,13 +154,10 @@ export async function getInvitations() {
 }
 
 // Create a new company invitation
-export async function createInvitation(expiresInDays = 7, maxUses = 10) {
+export async function createInvitation() {
   return apiRequest('/invitations', {
     method: 'POST',
-    body: JSON.stringify({
-      expiresInDays,
-      maxUses,
-    }),
+    body: JSON.stringify({}),
   });
 }
 
@@ -159,6 +165,13 @@ export async function createInvitation(expiresInDays = 7, maxUses = 10) {
 export async function revokeInvitation(invitationId) {
   return apiRequest(`/invitations/${invitationId}/revoke`, {
     method: 'PATCH',
+  });
+}
+
+// Permanently delete an invitation
+export async function deleteInvitation(invitationId) {
+  return apiRequest(`/invitations/${invitationId}`, {
+    method: 'DELETE',
   });
 }
 // Get all members of the company
@@ -177,5 +190,23 @@ export async function joinCompany(invitationCode) {
   return apiRequest('/auth/join-company', {
     method: 'POST',
     body: JSON.stringify({ invitationCode }),
+  });
+}
+// Get notifications
+export async function getNotifications() {
+  return apiRequest('/notifications');
+}
+
+// Mark one notification as read
+export async function markNotificationAsRead(notificationId) {
+  return apiRequest(`/notifications/${notificationId}/read`, {
+    method: 'PATCH',
+  });
+}
+
+// Mark all notifications as read
+export async function markAllNotificationsAsRead() {
+  return apiRequest('/notifications/read-all', {
+    method: 'PATCH',
   });
 }
